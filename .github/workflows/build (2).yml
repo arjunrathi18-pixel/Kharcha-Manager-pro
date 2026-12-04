@@ -1,0 +1,1145 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Fix folder / file names, then verify all source files
+        run: |
+          # Linux is case-sensitive: "lib/Screens" is NOT "lib/screens".
+          if [ -d lib/Screens ]; then
+            mkdir -p lib/screens
+            cp -rn lib/Screens/. lib/screens/
+            rm -rf lib/Screens
+            echo "Renamed folder lib/Screens -> lib/screens"
+          fi
+
+          # Known name slips (singular vs plural, typos)
+          rename_file() {
+            if [ ! -f "lib/screens/$2" ] && [ -f "lib/screens/$1" ]; then
+              mv "lib/screens/$1" "lib/screens/$2"
+              echo "Renamed $1 -> $2"
+            fi
+          }
+          rename_file grocery_screen.dart grocery_screens.dart
+          rename_file utility_screen.dart utility_screens.dart
+          rename_file savings_goal_screen.dart savings_goals_screen.dart
+          rename_file monthky_report_screen.dart monthly_report_screen.dart
+          rename_file monthly_report_screens.dart monthly_report_screen.dart
+
+          REQUIRED="\
+            lib/auto_track_logic.dart lib/grocery_data.dart lib/helpers.dart lib/ics_export.dart \
+            lib/main.dart lib/models.dart lib/muhurat.dart lib/notification_service.dart \
+            lib/notify_plan.dart lib/panchang.dart lib/panchang_data.dart \
+            lib/panchang_history_data.dart lib/price_history.dart lib/receipt_parser.dart \
+            lib/screens/auth_screen.dart lib/screens/auto_review_sheet.dart \
+            lib/screens/auto_track_screen.dart lib/screens/bill_image_screen.dart \
+            lib/screens/entry_sheet.dart lib/screens/grocery_screens.dart \
+            lib/screens/history_screen.dart lib/screens/home_shell.dart lib/screens/lock_screen.dart \
+            lib/screens/milk_link_screen.dart lib/screens/monthly_report_screen.dart \
+            lib/screens/planner_screen.dart lib/screens/profile_screen.dart \
+            lib/screens/receipt_scan_screen.dart lib/screens/recurring_screen.dart \
+            lib/screens/savings_goals_screen.dart lib/screens/service_tracker_screen.dart \
+            lib/screens/settings_and_more.dart lib/screens/share_card_screen.dart \
+            lib/screens/tabs.dart lib/screens/tithi_events_screen.dart \
+            lib/screens/universal_search_view.dart lib/screens/utility_screens.dart \
+            lib/screens/vendor_milk_screen.dart lib/service_logic.dart lib/sms_service.dart \
+            lib/translations.dart"
+
+          # A required file that is somewhere else (or with different letter case) gets moved into place.
+          for f in $REQUIRED; do
+            if [ ! -f "$f" ]; then
+              base=$(basename "$f")
+              found=$(find lib -type f -iname "$base" | head -n 1)
+              if [ -n "$found" ]; then
+                mkdir -p "$(dirname "$f")"
+                mv "$found" "$f"
+                echo "Moved $found -> $f"
+              fi
+            fi
+          done
+
+          missing=0
+          for f in $REQUIRED; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=1
+            fi
+          done
+          echo "---- .dart files in the repo ----"
+          find . -name "*.dart" -not -path "./.git/*" | sort
+          if [ "$missing" = "1" ]; then
+            echo "::error::Some files are really missing - see the MISSING lines above."
+            exit 1
+          fi
+
+      - name: Check that no file is cut off or empty
+        run: |
+          bad=0
+          check() {
+            f="$1"; min="$2"; shift 2
+            if [ ! -f "$f" ]; then echo "MISSING: $f"; bad=1; return; fi
+            size=$(wc -c < "$f")
+            if [ "$size" -lt "$min" ]; then
+              echo "INCOMPLETE: $f is only $size bytes (expected at least $min) - it was cut off, empty or is an old version"
+              bad=1
+            fi
+            for c in "$@"; do
+              if ! grep -q "class $c\b" "$f"; then
+                echo "INCOMPLETE: $f does not contain class $c"
+                bad=1
+              fi
+            done
+          }
+          check lib/auto_track_logic.dart 4060
+          check lib/grocery_data.dart 4895 GroceryItem GroceryCategory
+          check lib/helpers.dart 3591
+          check lib/ics_export.dart 2476 IcsEvent
+          check lib/main.dart 37927 StartupErrorApp KharchaApp
+          check lib/models.dart 20490 Category Entry Reminder RecurringExpense MilkCustomer GoalContribution SavingsGoal PlanItem PlannerPrefs TithiEvent ServiceSettings
+          check lib/muhurat.dart 6874 City SunTimes TimeRange DayMuhurat
+          check lib/notification_service.dart 5139 ScheduledNote NotificationService
+          check lib/notify_plan.dart 4052
+          check lib/panchang.dart 29282 PanchangDay PanchangOccurrence HinduDate FestivalInfo Panchang
+          check lib/panchang_data.dart 65472
+          check lib/panchang_history_data.dart 144011
+          check lib/price_history.dart 5006 PriceStats MonthTotal
+          check lib/receipt_parser.dart 21441 ReceiptResult ParsedReceipt
+          check lib/screens/auth_screen.dart 20349 SavedAccount AccountVault AuthScreen
+          check lib/screens/auto_review_sheet.dart 7616 AutoReviewSheet
+          check lib/screens/auto_track_screen.dart 12462 AutoTrackScreen
+          check lib/screens/bill_image_screen.dart 12714 MilkBillData BillImageScreen
+          check lib/screens/entry_sheet.dart 11322 EntrySheet
+          check lib/screens/grocery_screens.dart 16147 GroceryScreen GroceryItemSheet QuickAmountSheet
+          check lib/screens/history_screen.dart 16176 PriceChangeChip LastPurchaseCard PriceTrendChart PriceAnalyticsCard MonthTotalsCard HistoryEntryTile HistoryScreen
+          check lib/screens/home_shell.dart 34574 HomeShell
+          check lib/screens/lock_screen.dart 2606 LockScreen
+          check lib/screens/milk_link_screen.dart 13293 MyMilkLinkScreen LinkedVendorDetailScreen
+          check lib/screens/monthly_report_screen.dart 7440 MonthlyReportScreen
+          check lib/screens/planner_screen.dart 55412 PlannerScreen
+          check lib/screens/profile_screen.dart 6012 ProfileAvatar ProfileScreen
+          check lib/screens/receipt_scan_screen.dart 11922 ReceiptScanScreen
+          check lib/screens/recurring_screen.dart 12233 RecurringExpensesScreen RecurringExpenseSheet
+          check lib/screens/savings_goals_screen.dart 20444 SavingsGoalsScreen GoalDetailScreen
+          check lib/screens/service_tracker_screen.dart 17903 ServiceTrackerScreen
+          check lib/screens/settings_and_more.dart 22249 RemindersScreen ExportScreen SettingsScreen AboutScreen FeedbackScreen
+          check lib/screens/share_card_screen.dart 11453 ShareCardScreen PanchangDayCard PlanCard
+          check lib/screens/tabs.dart 55484 CategoryEntriesScreen EntryTile DashboardTab CalendarTab AnalyticsTab SearchTab AddTab CategoryPickerSheet AddTabPicker
+          check lib/screens/tithi_events_screen.dart 17933 TithiEventsScreen
+          check lib/screens/universal_search_view.dart 10066 UniversalSearchView
+          check lib/screens/utility_screens.dart 64391 MilkScreen ElectricityScreen GasScreen RechargeScreen PresenceCalendarScreen
+          check lib/screens/vendor_milk_screen.dart 27363 VendorMilkScreen VendorCustomerDetailScreen
+          check lib/service_logic.dart 5097 ServiceInfo
+          check lib/sms_service.dart 4858 AutoTxn VoiceInfo SmsStatus SmsService
+          check lib/translations.dart 5105
+          echo "---- file sizes (bytes) ----"
+          wc -c lib/*.dart lib/screens/*.dart | sort -n
+          if [ "$bad" = "1" ]; then
+            echo "::error::A file is incomplete or wrong - see the INCOMPLETE lines above. Re-upload that file."
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Save custom pubspec.yaml and lib/ aside
+        run: |
+          mkdir -p /tmp/custom
+          cp pubspec.yaml /tmp/custom/pubspec.yaml
+          cp -r lib /tmp/custom/lib
+
+      - name: Scaffold a fresh Flutter project (correct Android v2 embedding)
+        run: |
+          flutter create --org com.kharchamanager --project-name kharcha_manager /tmp/scaffold
+
+      - name: Copy platform folders (android, ios, etc.) into repo
+        run: |
+          cp -r /tmp/scaffold/android ./android
+          cp -r /tmp/scaffold/ios ./ios
+          cp -r /tmp/scaffold/web ./web || true
+          cp -r /tmp/scaffold/linux ./linux || true
+          cp -r /tmp/scaffold/macos ./macos || true
+          cp -r /tmp/scaffold/windows ./windows || true
+
+      - name: Restore custom pubspec.yaml and lib/
+        run: |
+          cp /tmp/custom/pubspec.yaml ./pubspec.yaml
+          rm -rf ./lib
+          cp -r /tmp/custom/lib ./lib
+
+      - name: Pin known-compatible Gradle / AGP / Kotlin / SDK versions
+        run: |
+          cat > android/settings.gradle << 'EOF'
+          pluginManagement {
+              def flutterSdkPath = {
+                  def properties = new Properties()
+                  file("local.properties").withInputStream { properties.load(it) }
+                  def flutterSdkPath = properties.getProperty("flutter.sdk")
+                  assert flutterSdkPath != null, "flutter.sdk not set in local.properties"
+                  return flutterSdkPath
+              }()
+
+              includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          plugins {
+              id "dev.flutter.flutter-plugin-loader" version "1.0.0"
+              id "com.android.application" version "8.1.4" apply false
+              id "org.jetbrains.kotlin.android" version "1.9.22" apply false
+          }
+
+          include ":app"
+          EOF
+
+          cat > android/app/build.gradle << 'EOF'
+          plugins {
+              id "com.android.application"
+              id "kotlin-android"
+              id "dev.flutter.flutter-gradle-plugin"
+          }
+
+          def localProperties = new Properties()
+          def localPropertiesFile = rootProject.file("local.properties")
+          if (localPropertiesFile.exists()) {
+              localPropertiesFile.withReader("UTF-8") { reader ->
+                  localProperties.load(reader)
+              }
+          }
+
+          def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
+          if (flutterVersionCode == null) {
+              flutterVersionCode = "1"
+          }
+
+          def flutterVersionName = localProperties.getProperty("flutter.versionName")
+          if (flutterVersionName == null) {
+              flutterVersionName = "1.0"
+          }
+
+          android {
+              namespace = "com.kharchamanager.kharcha_manager"
+              compileSdk = 34
+              ndkVersion = flutter.ndkVersion
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_1_8
+                  targetCompatibility = JavaVersion.VERSION_1_8
+                  coreLibraryDesugaringEnabled true
+              }
+
+              kotlinOptions {
+                  jvmTarget = JavaVersion.VERSION_1_8.toString()
+              }
+
+              sourceSets {
+                  main.java.srcDirs += "src/main/kotlin"
+              }
+
+              defaultConfig {
+                  applicationId = "com.kharchamanager.kharcha_manager"
+                  minSdk = 23
+                  targetSdk = 34
+                  versionCode = flutterVersionCode.toInteger()
+                  versionName = flutterVersionName
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig = signingConfigs.debug
+                      proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+                  }
+              }
+          }
+
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+
+          flutter {
+              source = "../.."
+          }
+          EOF
+
+          cat > android/app/proguard-rules.pro << 'EOF'
+          -dontwarn com.google.mlkit.vision.text.**
+          EOF
+
+          sed -i 's#distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
+
+          sed -i 's#id "org.jetbrains.kotlin.android" version "1.9.22" apply false#id "org.jetbrains.kotlin.android" version "1.9.22" apply false\n    id "com.google.gms.google-services" version "4.4.2" apply false#' android/settings.gradle
+
+          sed -i 's#id "dev.flutter.flutter-gradle-plugin"#id "dev.flutter.flutter-gradle-plugin"\n    id "com.google.gms.google-services"#' android/app/build.gradle
+
+      - name: Copy google-services.json into place
+        run: cp google-services.json android/app/google-services.json
+
+      - name: Ensure required permissions are present in the manifest
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          for PERM in \
+            "android.permission.INTERNET" \
+            "android.permission.POST_NOTIFICATIONS" \
+            "android.permission.RECEIVE_BOOT_COMPLETED" \
+            "android.permission.SCHEDULE_EXACT_ALARM" \
+            "android.permission.USE_EXACT_ALARM" \
+            "android.permission.RECEIVE_SMS" \
+            "android.permission.READ_SMS"; do
+            if ! grep -q "$PERM" "$MANIFEST"; then
+              sed -i "0,/<manifest[^>]*>/s//&\n    <uses-permission android:name=\"$PERM\" \/>/" "$MANIFEST"
+            fi
+          done
+          echo "---- AndroidManifest.xml (top) ----"
+          head -25 "$MANIFEST"
+
+      - name: Add package-visibility queries (WhatsApp links + camera) to the manifest
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          INTENTS='        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n        <intent>\n            <action android:name="android.media.action.IMAGE_CAPTURE" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>'
+          if grep -q "android.intent.action.TTS_SERVICE" "$MANIFEST"; then
+            echo "queries already present"
+          elif grep -q "<queries>" "$MANIFEST"; then
+            sed -i "s#<queries>#<queries>\n$INTENTS#" "$MANIFEST"
+          else
+            sed -i "s#</manifest>#    <queries>\n$INTENTS\n    </queries>\n</manifest>#" "$MANIFEST"
+          fi
+          echo "---- AndroidManifest.xml (tail) ----"
+          tail -30 "$MANIFEST"
+
+      - name: Add bank / UPI SMS tracking (Android code, receiver and voice)
+        run: |
+          DIR=android/app/src/main/kotlin/com/kharchamanager/kharcha_manager
+          mkdir -p "$DIR"
+          rm -f "$DIR/MainActivity.java"
+          cat > "$DIR/TxnParser.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import java.security.MessageDigest
+
+          // One bank / UPI transaction worked out from an SMS.
+          data class ParsedTxn(
+              val direction: String, // "debit" or "credit"
+              val amount: Double,
+              val bank: String,
+              val account: String,
+              val counterparty: String,
+              val mode: String,
+              val ref: String,
+          )
+
+          // Turns a bank / UPI SMS into a ParsedTxn. Returns null for anything that is
+          // not a real, completed money movement (OTPs, offers, reminders, failures...).
+          object TxnParser {
+              private val AMOUNT = Regex("""(?i)(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
+              private val AMOUNT_AFTER_WORD = Regex(
+                  """(?i)\b(?:debited|credited|sent|received|paid|withdrawn|spent|deposited)\s+(?:by|with|for|of)?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
+              )
+              private val ACCOUNT = Regex(
+                  """(?i)(?:a/c|acct?|account|ac|card)\s*(?:no\.?|number|ending(?:\s+with)?)?\s*[:\-]?\s*(?:[xX*]+\s*)*(\d{3,4})\b"""
+              )
+              private val REF = Regex(
+                  """(?i)(?:upi\s*ref(?:erence)?(?:\s*no\.?)?|ref(?:erence)?(?:\s*(?:no\.?|number|id))?|rrn|utr|txn\s*id)\s*[:\-]?\s*([0-9]{6,})"""
+              )
+              private val UPI_ID = Regex("""[a-z0-9._\-]+@[a-z0-9._\-]+""")
+              private val REF_LIKE = Regex("""(?i)^(upi|ref|utr|rrn|txn)|[0-9]{6,}""")
+
+              private val SKIP = listOf(
+                  "otp", "one time password", "verification code", "do not share", "will be debited",
+                  "will be credited", "is due", "due on", "has been requested", "collect request",
+                  "requested money", "payment request", "pending request", "failed", "declined",
+                  "unsuccessful", "not successful", "could not be processed", "insufficient",
+                  "mandate created", "mandate registered", "mandate approved", "minimum due",
+                  "bill generated", "pre-approved", "apply now", "apply for", "congratulations",
+                  "kyc", "emi due", "reminder", "statement for", "use code",
+              )
+
+              private val DEBIT_WORDS = listOf("debited", "debit", "withdrawn", "spent", "paid", "sent", "purchase", "deducted", "payment of", "dr")
+              private val CREDIT_WORDS = listOf("credited", "credit", "received", "deposited", "refund", "cashback", "cr")
+
+              private val BANKS = listOf(
+                  "sbiupi" to "SBI", "sbi" to "SBI", "state bank" to "SBI",
+                  "pnb" to "PNB", "punjab national" to "PNB",
+                  "hdfc" to "HDFC", "axis" to "Axis", "icici" to "ICICI", "kotak" to "Kotak",
+                  "bank of baroda" to "Bank of Baroda", "barodabank" to "Bank of Baroda", "bob" to "Bank of Baroda",
+                  "canara" to "Canara", "union bank" to "Union Bank", "idfc" to "IDFC First",
+                  "yes bank" to "Yes Bank", "idbi" to "IDBI", "indusind" to "IndusInd", "federal" to "Federal",
+                  "paytm" to "Paytm Payments Bank", "airtel payments" to "Airtel Payments Bank",
+                  "bandhan" to "Bandhan", "uco" to "UCO", "indian bank" to "Indian Bank",
+                  "bank of india" to "Bank of India", "central bank" to "Central Bank",
+                  "ippb" to "India Post Payments Bank", "india post" to "India Post",
+                  "au small" to "AU Small Finance", "rbl" to "RBL",
+              )
+
+              private val BAD_NAMES = setOf("your account", "your a/c", "a/c", "account", "bank", "you", "your", "upi", "ref", "info", "atm", "pos", "card")
+
+              private fun firstIndex(lower: String, words: List<String>): Int {
+                  var best = Int.MAX_VALUE
+                  for (w in words) {
+                      val m = Regex("\\b" + Regex.escape(w) + "\\b").find(lower) ?: continue
+                      if (m.range.first < best) best = m.range.first
+                  }
+                  return best
+              }
+
+              private fun parseAmount(text: String): Double? {
+                  for (m in AMOUNT.findAll(text)) {
+                      val start = (m.range.first - 22).coerceAtLeast(0)
+                      val before = text.substring(start, m.range.first).lowercase()
+                      if (before.contains("bal") || before.contains("avl") || before.contains("available") ||
+                          before.contains("limit") || before.contains("due") || before.contains("min")
+                      ) continue
+                      val v = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
+                      if (v > 0) return v
+                  }
+                  val alt = AMOUNT_AFTER_WORD.find(text)
+                  if (alt != null) {
+                      val v = alt.groupValues[1].replace(",", "").toDoubleOrNull()
+                      if (v != null && v > 0) return v
+                  }
+                  return null
+              }
+
+              private fun cleanName(raw: String?): String {
+                  if (raw == null) return ""
+                  var s = raw.replace(Regex("\\s+"), " ").trim().trim('.', ',', '-', ':', ';')
+                  if (s.length < 2) return ""
+                  if (s.all { it.isDigit() }) return ""
+                  if (s.lowercase() in BAD_NAMES) return ""
+                  if (s.length > 40) s = s.substring(0, 40).trim()
+                  return s
+              }
+
+              private fun firstName(text: String, regex: Regex): String {
+                  val m = regex.find(text) ?: return ""
+                  return cleanName(m.groupValues[1])
+              }
+
+              private val CP_AXIS = Regex("""(?i)UPI/(?:P2A|P2M|P2P)/\d+/([A-Za-z0-9 .&_\-]{2,40}?)(?=\s+Not\b|\s+SMS\b|\.|,|\s*$)""")
+              private val CP_PNB = Regex("""(?i)UPI/\d+/([a-z0-9._\-]+@[a-z0-9._\-]+)""")
+              private val CP_VPA_NAMED = Regex("""(?i)(?:to|from|by)\s+VPA\s+([a-z0-9._\-]+@[a-z0-9._\-]+)(?:\s*\(([^)]{2,40})\))?""")
+              private val CP_VPA = Regex("""(?i)\bVPA\s+([a-z0-9._\-]+@[a-z0-9._\-]+)""")
+              private val CP_BARE_VPA = Regex("""(?i)\b(?:to|from)\s+([a-z0-9._\-]{2,}@[a-z0-9._\-]{2,})""")
+              private val CP_TRF = Regex("""(?i)(?:trf to|trf from|transfer to|transfer from|transferred to|by transfer from)\s+([A-Za-z][A-Za-z0-9 .&'\-]{2,40}?)(?=\s+(?:ref|on|upi|avl|\.|$))""")
+              private val CP_TO_ON = Regex("""\b(?:to|from|To|From)\s+([A-Za-z][A-Za-z0-9 .&'\-]{2,40}?)\s+(?:on|On|ON)\s+\d""")
+              private val CP_AT = Regex("""(?i)(?:\bat|@)\s+([A-Za-z0-9][A-Za-z0-9 .&'\-]{2,30}?)(?=\s+(?:on|avl|bal|ref)|\.|,|$)""")
+              private val CP_FROM = Regex("""\bfrom\s+([A-Z][A-Za-z .]{2,30}?)(?=\s+(?:on|ref|via|upi)\b|\.|\(|$)""")
+
+              private fun parseCounterparty(text: String): String {
+                  var n = firstName(text, CP_AXIS)
+                  if (n.isNotEmpty()) return n
+                  n = firstName(text, CP_PNB)
+                  if (n.isNotEmpty()) return n
+
+                  val vpa = CP_VPA_NAMED.find(text)
+                  if (vpa != null) {
+                      val inParens = vpa.groupValues[2]
+                      if (inParens.isNotEmpty() && !REF_LIKE.containsMatchIn(inParens.trim())) {
+                          val named = cleanName(inParens)
+                          if (named.isNotEmpty()) return named
+                      }
+                      val id = cleanName(vpa.groupValues[1])
+                      if (id.isNotEmpty()) return id
+                  }
+                  n = firstName(text, CP_VPA)
+                  if (n.isNotEmpty()) return n
+                  n = firstName(text, CP_BARE_VPA)
+                  if (n.isNotEmpty()) return n
+                  n = firstName(text, CP_TRF)
+                  if (n.isNotEmpty()) return n
+                  n = firstName(text, CP_TO_ON)
+                  if (n.isNotEmpty()) return n
+                  n = firstName(text, CP_AT)
+                  if (n.isNotEmpty()) return n
+                  return firstName(text, CP_FROM)
+              }
+
+              fun detectBank(sender: String, body: String): String {
+                  // 1) the sender header, e.g. "VM-SBIUPI", "AX-HDFCBK", "JD-PNBSMS"
+                  val head = sender.lowercase()
+                  for ((key, name) in BANKS) {
+                      if (head.contains(key)) return name
+                  }
+                  // 2) the message text, with UPI ids (name@okaxis) removed so "okaxis" is not read as Axis Bank
+                  val text = body.lowercase().replace(UPI_ID, " ")
+                  for ((key, name) in BANKS) {
+                      if (key.length <= 3) {
+                          if (Regex("(^|[^a-z])" + Regex.escape(key) + "([^a-z]|$)").containsMatchIn(text)) return name
+                      } else if (text.contains(key)) return name
+                  }
+                  return "your bank"
+              }
+
+              fun parse(sender: String, body: String): ParsedTxn? {
+                  val text = body.replace(Regex("\\s+"), " ").trim()
+                  if (text.length < 15) return null
+                  val lower = text.lowercase()
+                  for (s in SKIP) if (lower.contains(s)) return null
+
+                  val di = firstIndex(lower, DEBIT_WORDS)
+                  val ci = firstIndex(lower, CREDIT_WORDS)
+                  if (di == Int.MAX_VALUE && ci == Int.MAX_VALUE) return null
+                  val direction = if (di < ci) "debit" else "credit"
+
+                  val amount = parseAmount(text) ?: return null
+                  val account = ACCOUNT.find(text)?.groupValues?.get(1) ?: ""
+                  val isUpi = lower.contains("upi")
+
+                  // Real bank messages mention an account / card or UPI; promotional SMS rarely do.
+                  if (account.isEmpty() && !isUpi && !lower.contains("a/c") && !lower.contains("account")) return null
+
+                  val mode = when {
+                      isUpi -> "UPI"
+                      lower.contains("imps") -> "IMPS"
+                      lower.contains("neft") -> "NEFT"
+                      lower.contains("rtgs") -> "RTGS"
+                      lower.contains("atm") || lower.contains("withdrawn") -> "ATM"
+                      lower.contains("card") || lower.contains("purchase") || lower.contains(" pos ") -> "CARD"
+                      lower.contains("nach") || lower.contains("ecs") || lower.contains("autopay") -> "AUTOPAY"
+                      else -> "BANK"
+                  }
+                  val ref = REF.find(text)?.groupValues?.get(1) ?: ""
+
+                  return ParsedTxn(
+                      direction = direction,
+                      amount = amount,
+                      bank = detectBank(sender, text),
+                      account = account,
+                      counterparty = if (mode == "ATM") "" else parseCounterparty(text),
+                      mode = mode,
+                      ref = ref,
+                  )
+              }
+
+              // Stable id so the same SMS is never recorded twice.
+              fun idOf(sender: String, body: String): String {
+                  val md = MessageDigest.getInstance("SHA-1")
+                  val bytes = md.digest((sender.trim() + "|" + body.trim()).toByteArray(Charsets.UTF_8))
+                  return bytes.joinToString("") { "%02x".format(it) }.substring(0, 20)
+              }
+          }
+          KTEOF
+          cat > "$DIR/PendingStore.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          // Settings shared between the app screen and the background SMS receiver.
+          class SmsConfig(ctx: Context) {
+              private val sp = ctx.getSharedPreferences("kharcha_sms", Context.MODE_PRIVATE)
+
+              var enabled: Boolean
+                  get() = sp.getBoolean("enabled", false)
+                  set(v) { sp.edit().putBoolean("enabled", v).apply() }
+
+              var voice: Boolean
+                  get() = sp.getBoolean("voice", true)
+                  set(v) { sp.edit().putBoolean("voice", v).apply() }
+
+              var lang: String
+                  get() = sp.getString("lang", "hi") ?: "hi"
+                  set(v) { sp.edit().putString("lang", v).apply() }
+
+              var voiceName: String
+                  get() = sp.getString("voiceName", "") ?: ""
+                  set(v) { sp.edit().putString("voiceName", v).apply() }
+
+              var pitch: Float
+                  get() = sp.getFloat("pitch", 1.15f)
+                  set(v) { sp.edit().putFloat("pitch", v).apply() }
+
+              var rate: Float
+                  get() = sp.getFloat("rate", 0.92f)
+                  set(v) { sp.edit().putFloat("rate", v).apply() }
+          }
+
+          fun ParsedTxn.toJson(id: String, sender: String, ts: Long): JSONObject {
+              val o = JSONObject()
+              o.put("id", id)
+              o.put("ts", ts)
+              o.put("direction", direction)
+              o.put("amount", amount)
+              o.put("bank", bank)
+              o.put("account", account)
+              o.put("counterparty", counterparty)
+              o.put("mode", mode)
+              o.put("ref", ref)
+              o.put("sender", sender)
+              return o
+          }
+
+          // Transactions seen by the receiver while the app was closed, waiting to be
+          // imported into the app, plus the ids already seen (so nothing is added twice).
+          class PendingStore(ctx: Context) {
+              private val sp = ctx.getSharedPreferences("kharcha_sms", Context.MODE_PRIVATE)
+
+              companion object {
+                  private val LOCK = Any()
+                  private const val MAX_SEEN = 1500
+              }
+
+              private fun readArray(key: String): JSONArray {
+                  return try {
+                      JSONArray(sp.getString(key, "[]") ?: "[]")
+                  } catch (e: Exception) {
+                      JSONArray()
+                  }
+              }
+
+              // false when this id was already recorded
+              fun add(id: String, txn: JSONObject): Boolean {
+                  synchronized(LOCK) {
+                      val seen = readArray("seen")
+                      for (i in 0 until seen.length()) {
+                          if (seen.optString(i) == id) return false
+                      }
+                      val pending = readArray("pending")
+                      pending.put(txn)
+                      seen.put(id)
+                      while (seen.length() > MAX_SEEN) seen.remove(0)
+                      sp.edit().putString("pending", pending.toString()).putString("seen", seen.toString()).apply()
+                      return true
+                  }
+              }
+
+              fun all(): List<JSONObject> {
+                  synchronized(LOCK) {
+                      val arr = readArray("pending")
+                      val out = ArrayList<JSONObject>()
+                      for (i in 0 until arr.length()) {
+                          val o = arr.optJSONObject(i)
+                          if (o != null) out.add(o)
+                      }
+                      return out
+                  }
+              }
+
+              fun ack(ids: List<String>) {
+                  synchronized(LOCK) {
+                      val arr = readArray("pending")
+                      val keep = JSONArray()
+                      for (i in 0 until arr.length()) {
+                          val o = arr.optJSONObject(i) ?: continue
+                          if (!ids.contains(o.optString("id"))) keep.put(o)
+                      }
+                      sp.edit().putString("pending", keep.toString()).apply()
+                  }
+              }
+
+              fun count(): Int = all().size
+          }
+          KTEOF
+          cat > "$DIR/Announcer.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.content.Context
+          import android.media.AudioManager
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import java.util.Locale
+
+          // The sentence that is spoken for a transaction.
+          object Speech {
+              private val BANK_HI = mapOf(
+                  "SBI" to "एस बी आई", "PNB" to "पी एन बी", "HDFC" to "एच डी एफ सी", "Axis" to "एक्सिस",
+                  "ICICI" to "आई सी आई सी आई", "Kotak" to "कोटक", "Bank of Baroda" to "बैंक ऑफ बड़ौदा",
+                  "Canara" to "केनरा", "Union Bank" to "यूनियन बैंक", "IDFC First" to "आई डी एफ सी फर्स्ट",
+                  "Yes Bank" to "यस बैंक", "IDBI" to "आई डी बी आई", "IndusInd" to "इंडसइंड", "Federal" to "फेडरल",
+                  "Paytm Payments Bank" to "पेटीएम पेमेंट्स बैंक", "Bandhan" to "बंधन", "UCO" to "यू सी ओ",
+                  "Indian Bank" to "इंडियन बैंक", "Bank of India" to "बैंक ऑफ इंडिया", "Central Bank" to "सेंट्रल बैंक",
+                  "India Post Payments Bank" to "इंडिया पोस्ट पेमेंट्स बैंक", "RBL" to "आर बी एल",
+              )
+              private val BANK_EN = mapOf(
+                  "SBI" to "S B I", "PNB" to "P N B", "HDFC" to "H D F C", "ICICI" to "I C I C I",
+                  "IDBI" to "I D B I", "IDFC First" to "I D F C First", "UCO" to "U C O", "RBL" to "R B L",
+              )
+
+              private fun amountSpeech(amount: Double, lang: String): String {
+                  val rupees = amount.toLong()
+                  val paise = Math.round((amount - rupees) * 100).toInt()
+                  return if (lang == "hi") {
+                      if (paise == 0) "$rupees रुपये" else "$rupees रुपये $paise पैसे"
+                  } else {
+                      val r = if (rupees == 1L) "1 rupee" else "$rupees rupees"
+                      if (paise == 0) r else "$r and $paise paise"
+                  }
+              }
+
+              // Names read out well; UPI ids (name@bank) are not read.
+              private fun speakableName(cp: String): String {
+                  if (cp.isEmpty() || cp.contains("@")) return ""
+                  return cp
+              }
+
+              fun build(t: ParsedTxn, lang: String): String {
+                  val amt = amountSpeech(t.amount, lang)
+                  val name = speakableName(t.counterparty)
+                  val unknownBank = t.bank == "your bank"
+                  return if (lang == "hi") {
+                      val bank = BANK_HI[t.bank] ?: t.bank
+                      val account = if (unknownBank) "आपके बैंक खाते" else "आपके $bank खाते"
+                      val plainAccount = if (unknownBank) "बैंक खाते" else "$bank खाते"
+                      when {
+                          t.mode == "ATM" -> "आपने $plainAccount से $amt निकाले।"
+                          t.direction == "credit" ->
+                              if (name.isNotEmpty()) "$account में $name से $amt प्राप्त हुए।" else "$account में $amt प्राप्त हुए।"
+                          else ->
+                              if (name.isNotEmpty()) "$account से $amt कट गए, $name को भुगतान।" else "$account से $amt कट गए।"
+                      }
+                  } else {
+                      val bank = BANK_EN[t.bank] ?: t.bank
+                      val account = if (unknownBank) "your bank account" else "your $bank account"
+                      when {
+                          t.mode == "ATM" -> "You withdrew $amt from $account."
+                          t.direction == "credit" ->
+                              if (name.isNotEmpty()) "You received $amt from $name in $account." else "You received $amt in $account."
+                          else ->
+                              if (name.isNotEmpty()) "$amt was debited from $account, paid to $name." else "$amt was debited from $account."
+                      }
+                  }
+              }
+          }
+
+          // Speaks a sentence with the phone's text-to-speech engine, using a female
+          // voice where the phone has one, with a soft, slightly slower delivery.
+          object Announcer {
+              // Google voice codes that are usually female (hi-in-x-hia, en-in-x-ena...). The app also
+              // lets the user pick any installed voice, which is saved and used instead.
+              private val FEMALE_HINTS = listOf("female", "hia", "hic", "ena", "ene", "enc")
+
+              fun applyVoice(t: TextToSpeech, lang: String, voiceName: String) {
+                  val locale = if (lang == "hi") Locale("hi", "IN") else Locale("en", "IN")
+                  val r = t.setLanguage(locale)
+                  if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                      t.setLanguage(if (lang == "hi") Locale("hi") else Locale.US)
+                  }
+                  try {
+                      val voices = t.voices ?: return
+                      val chosen = voices.firstOrNull { it.name == voiceName }
+                      if (chosen != null) {
+                          t.voice = chosen
+                          return
+                      }
+                      val sameLang = voices.filter { it.locale.language == locale.language }
+                      val female = sameLang.firstOrNull { v -> FEMALE_HINTS.any { v.name.contains(it, ignoreCase = true) } }
+                      if (female != null) t.voice = female
+                  } catch (e: Exception) {
+                      // keep the default voice
+                  }
+              }
+
+              fun speak(
+                  ctx: Context,
+                  text: String,
+                  lang: String,
+                  voiceName: String,
+                  pitch: Float,
+                  rate: Float,
+                  onFinished: () -> Unit,
+              ) {
+                  val handler = Handler(Looper.getMainLooper())
+                  var tts: TextToSpeech? = null
+                  var finished = false
+
+                  fun finish() {
+                      if (finished) return
+                      finished = true
+                      try {
+                          tts?.stop()
+                          tts?.shutdown()
+                      } catch (e: Exception) {
+                      }
+                      onFinished()
+                  }
+
+                  tts = TextToSpeech(ctx) { status ->
+                      val engine = tts
+                      if (status != TextToSpeech.SUCCESS || engine == null) {
+                          finish()
+                      } else {
+                          applyVoice(engine, lang, voiceName)
+                          engine.setPitch(pitch)
+                          engine.setSpeechRate(rate)
+                          engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                              override fun onStart(utteranceId: String?) {}
+                              override fun onDone(utteranceId: String?) {
+                                  handler.post { finish() }
+                              }
+
+                              @Deprecated("Deprecated in Java")
+                              override fun onError(utteranceId: String?) {
+                                  handler.post { finish() }
+                              }
+                          })
+                          val params = Bundle()
+                          // follows the notification volume, so silent mode stays silent
+                          params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
+                          engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, "kharcha_txn")
+                      }
+                  }
+                  // never hold the broadcast open for long
+                  handler.postDelayed({ finish() }, 9000)
+              }
+          }
+          KTEOF
+          cat > "$DIR/SmsReceiver.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.annotation.SuppressLint
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Build
+          import android.provider.Telephony
+
+          // The little "₹500 received" notification shown when a bank SMS is recognised.
+          object Notifier {
+              private const val CHANNEL = "auto_track"
+
+              private fun rs(a: Double): String =
+                  if (a == Math.floor(a)) "₹" + a.toLong().toString() else "₹" + String.format("%.2f", a)
+
+              @SuppressLint("MissingPermission")
+              fun show(ctx: Context, t: ParsedTxn, id: String) {
+                  try {
+                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          nm.createNotificationChannel(NotificationChannel(CHANNEL, "Auto-tracked transactions", NotificationManager.IMPORTANCE_DEFAULT)) // API26
+                      }
+                      val bank = if (t.bank == "your bank") "bank" else t.bank
+                      val acct = if (t.account.isNotEmpty()) " ..${t.account}" else ""
+                      val title = if (t.direction == "credit") "${rs(t.amount)} received" else "${rs(t.amount)} spent"
+                      val who = if (t.counterparty.isNotEmpty()) (if (t.direction == "credit") " from " else " to ") + t.counterparty else ""
+                      val text = "$bank$acct$who - added to Kharcha Manager"
+
+                      val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CHANNEL) else Notification.Builder(ctx) // API26
+                      builder.setSmallIcon(ctx.applicationInfo.icon)
+                      builder.setContentTitle(title)
+                      builder.setContentText(text)
+                      builder.setAutoCancel(true)
+
+                      val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                      if (launch != null) {
+                          val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+                          builder.setContentIntent(PendingIntent.getActivity(ctx, 0, launch, flags))
+                      }
+                      nm.notify(id.hashCode(), builder.build())
+                  } catch (e: Exception) {
+                      // a missing notification must never stop the transaction from being saved
+                  }
+              }
+          }
+
+          // Runs even when the app is closed: every incoming SMS is checked, bank / UPI
+          // transactions are saved for the app and announced aloud.
+          class SmsReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+                  val app = context.applicationContext
+                  val cfg = SmsConfig(app)
+                  if (!cfg.enabled) return
+
+                  val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+                  if (msgs == null || msgs.isEmpty()) return
+                  val sender = msgs[0].displayOriginatingAddress ?: ""
+                  val sb = StringBuilder()
+                  for (m in msgs) sb.append(m.displayMessageBody ?: "")
+                  val body = sb.toString()
+
+                  val txn = TxnParser.parse(sender, body) ?: return
+                  val id = TxnParser.idOf(sender, body)
+                  val isNew = PendingStore(app).add(id, txn.toJson(id, sender, System.currentTimeMillis()))
+                  if (!isNew) return
+
+                  Notifier.show(app, txn, id)
+
+                  if (cfg.voice) {
+                      val pending = goAsync()
+                      Announcer.speak(app, Speech.build(txn, cfg.lang), cfg.lang, cfg.voiceName, cfg.pitch, cfg.rate) {
+                          try {
+                              pending.finish()
+                          } catch (e: Exception) {
+                          }
+                      }
+                  }
+              }
+          }
+          KTEOF
+          cat > "$DIR/MainActivity.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.Manifest
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.speech.tts.TextToSpeech
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodCall
+          import io.flutter.plugin.common.MethodChannel
+          import org.json.JSONObject
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "kharcha/sms"
+              private val permRequestCode = 4417
+              private var permissionResult: MethodChannel.Result? = null
+
+              private fun smsGranted(): Boolean =
+                  checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED &&
+                      checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
+                      try {
+                          handle(call, result)
+                      } catch (e: Exception) {
+                          result.error("native_error", e.message, null)
+                      }
+                  }
+              }
+
+              private fun toMap(o: JSONObject): Map<String, Any?> {
+                  return mapOf(
+                      "id" to o.optString("id"),
+                      "ts" to o.optLong("ts"),
+                      "direction" to o.optString("direction"),
+                      "amount" to o.optDouble("amount"),
+                      "bank" to o.optString("bank"),
+                      "account" to o.optString("account"),
+                      "counterparty" to o.optString("counterparty"),
+                      "mode" to o.optString("mode"),
+                      "ref" to o.optString("ref"),
+                      "sender" to o.optString("sender"),
+                  )
+              }
+
+              private fun handle(call: MethodCall, result: MethodChannel.Result) {
+                  val app = applicationContext
+                  val cfg = SmsConfig(app)
+                  when (call.method) {
+                      "status" -> result.success(
+                          mapOf(
+                              "granted" to smsGranted(),
+                              "enabled" to cfg.enabled,
+                              "voice" to cfg.voice,
+                              "lang" to cfg.lang,
+                              "voiceName" to cfg.voiceName,
+                              "pitch" to cfg.pitch.toDouble(),
+                              "rate" to cfg.rate.toDouble(),
+                              "pending" to PendingStore(app).count(),
+                              "sdk" to Build.VERSION.SDK_INT,
+                          )
+                      )
+
+                      "requestPermission" -> {
+                          if (smsGranted()) {
+                              result.success(true)
+                          } else {
+                              permissionResult = result
+                              val perms = ArrayList<String>()
+                              perms.add(Manifest.permission.RECEIVE_SMS)
+                              perms.add(Manifest.permission.READ_SMS)
+                              if (Build.VERSION.SDK_INT >= 33) perms.add("android.permission.POST_NOTIFICATIONS")
+                              requestPermissions(perms.toTypedArray(), permRequestCode)
+                          }
+                      }
+
+                      "setConfig" -> {
+                          call.argument<Boolean>("enabled")?.let { cfg.enabled = it }
+                          call.argument<Boolean>("voice")?.let { cfg.voice = it }
+                          call.argument<String>("lang")?.let { cfg.lang = it }
+                          call.argument<String>("voiceName")?.let { cfg.voiceName = it }
+                          call.argument<Double>("pitch")?.let { cfg.pitch = it.toFloat() }
+                          call.argument<Double>("rate")?.let { cfg.rate = it.toFloat() }
+                          result.success(true)
+                      }
+
+                      "getPending" -> result.success(PendingStore(app).all().map { toMap(it) })
+
+                      "ackPending" -> {
+                          val ids = call.argument<List<String>>("ids") ?: emptyList()
+                          PendingStore(app).ack(ids)
+                          result.success(true)
+                      }
+
+                      "speakSample" -> {
+                          val lang = call.argument<String>("lang") ?: cfg.lang
+                          val bank = call.argument<String>("bank") ?: "SBI"
+                          val direction = call.argument<String>("direction") ?: "credit"
+                          val voiceName = call.argument<String>("voiceName") ?: cfg.voiceName
+                          val pitch = (call.argument<Double>("pitch") ?: cfg.pitch.toDouble()).toFloat()
+                          val rate = (call.argument<Double>("rate") ?: cfg.rate.toDouble()).toFloat()
+                          val sample = ParsedTxn(direction, 500.0, bank, "1234", "", "UPI", "")
+                          val text = Speech.build(sample, lang)
+                          Announcer.speak(app, text, lang, voiceName, pitch, rate) {}
+                          result.success(text)
+                      }
+
+                      "listVoices" -> {
+                          var engine: TextToSpeech? = null
+                          engine = TextToSpeech(app) { status ->
+                              val e = engine
+                              val out = ArrayList<Map<String, Any?>>()
+                              if (status == TextToSpeech.SUCCESS && e != null) {
+                                  val voices = e.voices
+                                  if (voices != null) {
+                                      for (v in voices) {
+                                          val lang = v.locale.language
+                                          if (lang == "hi" || lang == "en") {
+                                              out.add(
+                                                  mapOf(
+                                                      "name" to v.name,
+                                                      "locale" to v.locale.toString(),
+                                                      "network" to v.isNetworkConnectionRequired,
+                                                      "quality" to v.quality,
+                                                  )
+                                              )
+                                          }
+                                      }
+                                  }
+                              }
+                              try {
+                                  e?.shutdown()
+                              } catch (ex: Exception) {
+                              }
+                              result.success(out)
+                          }
+                      }
+
+                      "scanInbox" -> {
+                          val days = call.argument<Int>("days") ?: 30
+                          result.success(scanInbox(days))
+                      }
+
+                      else -> result.notImplemented()
+                  }
+              }
+
+              // Reads old bank SMS from the inbox so past transactions can be imported too.
+              private fun scanInbox(days: Int): Int {
+                  if (!smsGranted()) return 0
+                  val since = System.currentTimeMillis() - days * 86400000L
+                  val store = PendingStore(applicationContext)
+                  var added = 0
+                  val cursor = contentResolver.query(
+                      Uri.parse("content://sms/inbox"),
+                      arrayOf("address", "body", "date"),
+                      "date > ?",
+                      arrayOf(since.toString()),
+                      "date ASC",
+                  )
+                  if (cursor != null) {
+                      cursor.use { c ->
+                          val ai = c.getColumnIndex("address")
+                          val bi = c.getColumnIndex("body")
+                          val di = c.getColumnIndex("date")
+                          while (c.moveToNext()) {
+                              val sender = if (ai >= 0) (c.getString(ai) ?: "") else ""
+                              val body = if (bi >= 0) (c.getString(bi) ?: "") else ""
+                              val ts = if (di >= 0) c.getLong(di) else System.currentTimeMillis()
+                              val txn = TxnParser.parse(sender, body) ?: continue
+                              val id = TxnParser.idOf(sender, body)
+                              if (store.add(id, txn.toJson(id, sender, ts))) added++
+                          }
+                      }
+                  }
+                  return added
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (requestCode == permRequestCode) {
+                      permissionResult?.success(smsGranted())
+                      permissionResult = null
+                  }
+              }
+          }
+          KTEOF
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q "SmsReceiver" "$MANIFEST"; then
+            sed -i 's#</application>#        <receiver android:name="com.kharchamanager.kharcha_manager.SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n    </application>#' "$MANIFEST"
+          fi
+          echo "---- Kotlin files ----"
+          ls -la "$DIR"
+          echo "---- AndroidManifest.xml ----"
+          cat "$MANIFEST"
+
+      - name: Generate lib/firebase_options.dart from google-services.json
+        run: |
+          API_KEY=$(jq -r '.client[0].api_key[0].current_key' google-services.json)
+          APP_ID=$(jq -r '.client[0].client_info.mobilesdk_app_id' google-services.json)
+          SENDER_ID=$(jq -r '.project_info.project_number' google-services.json)
+          PROJECT_ID=$(jq -r '.project_info.project_id' google-services.json)
+          STORAGE_BUCKET=$(jq -r '.project_info.storage_bucket' google-services.json)
+
+          cat > lib/firebase_options.dart << EOF
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform => android;
+
+            static const FirebaseOptions android = FirebaseOptions(
+              apiKey: '$API_KEY',
+              appId: '$APP_ID',
+              messagingSenderId: '$SENDER_ID',
+              projectId: '$PROJECT_ID',
+              storageBucket: '$STORAGE_BUCKET',
+            );
+          }
+          EOF
+
+          echo "---- Generated firebase_options.dart ----"
+          cat lib/firebase_options.dart
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Remove old adaptive icon XML (forces new plain icon to be used)
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          rm -f android/app/src/main/res/values/colors.xml
+          find android/app/src/main/res -name "ic_launcher_background.xml" -delete
+          find android/app/src/main/res -name "ic_launcher_foreground.xml" -delete
+
+      - name: Generate app icons from source image
+        run: dart run flutter_launcher_icons
+
+      - name: Build APK (release)
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kharcha-manager-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
