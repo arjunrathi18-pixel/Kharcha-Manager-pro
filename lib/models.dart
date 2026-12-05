@@ -184,6 +184,22 @@ bool isExpenseSection(String s) => s == 'home' || s == 'personal' || s == 'vehic
 
 /* ============================== DATA MODELS ============================== */
 
+// One spare part bought during a vehicle service.
+class ServicePart {
+  String name;
+  double amount;
+  ServicePart({required this.name, required this.amount});
+
+  Map<String, dynamic> toJson() => {'name': name, 'amount': amount};
+
+  factory ServicePart.fromJson(Map<String, dynamic> j) {
+    return ServicePart(
+      name: (j['name'] ?? '').toString(),
+      amount: (j['amount'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
 class Entry {
   String id;
   String section;
@@ -198,6 +214,8 @@ class Entry {
   String notes;
   String customLabel;
   int createdAt;
+  List<ServicePart> parts; // vehicle service: spare parts bought
+  double? labour; // vehicle service: service / labour charge
 
   Entry({
     required this.id,
@@ -213,7 +231,9 @@ class Entry {
     this.notes = '',
     this.customLabel = '',
     required this.createdAt,
-  });
+    List<ServicePart>? parts,
+    this.labour,
+  }) : parts = parts ?? [];
 
   Map<String, dynamic> toJson() {
     return {
@@ -230,6 +250,8 @@ class Entry {
       'notes': notes,
       'customLabel': customLabel,
       'createdAt': createdAt,
+      'parts': parts.map((p) => p.toJson()).toList(),
+      'labour': labour,
     };
   }
 
@@ -248,8 +270,12 @@ class Entry {
       notes: j['notes'] ?? '',
       customLabel: j['customLabel'] ?? '',
       createdAt: j['createdAt'] ?? 0,
+      parts: (j['parts'] as List? ?? []).whereType<Map>().map((m) => ServicePart.fromJson(Map<String, dynamic>.from(m))).toList(),
+      labour: j['labour'] == null ? null : (j['labour'] as num).toDouble(),
     );
   }
+
+  double get partsTotal => parts.fold(0.0, (s, p) => s + p.amount);
 
   String label() {
     final cat = findCat(section, vehicleType, category);
@@ -375,6 +401,7 @@ class MilkCustomer {
   Map<String, double> quantityOverrides; // date -> actual litres that day (0 = full leave)
   String? linkedCustomerUid; // set once the customer's own account is linked for live sync
   String? linkedCustomerName;
+  Set<String> offMonths; // months (yyyy-MM) when this customer gets no milk at all
 
   MilkCustomer({
     required this.id,
@@ -386,8 +413,10 @@ class MilkCustomer {
     Map<String, double>? quantityOverrides,
     this.linkedCustomerUid,
     this.linkedCustomerName,
+    Set<String>? offMonths,
   })  : leaves = leaves ?? {},
-        quantityOverrides = quantityOverrides ?? {};
+        quantityOverrides = quantityOverrides ?? {},
+        offMonths = offMonths ?? {};
 
   Map<String, dynamic> toJson() {
     return {
@@ -400,6 +429,7 @@ class MilkCustomer {
       'quantityOverrides': quantityOverrides.entries.map((e) => {'date': e.key, 'quantity': e.value}).toList(),
       'linkedCustomerUid': linkedCustomerUid,
       'linkedCustomerName': linkedCustomerName,
+      'offMonths': offMonths.toList(),
     };
   }
 
@@ -431,6 +461,7 @@ class MilkCustomer {
       quantityOverrides: parsedOverrides,
       linkedCustomerUid: j['linkedCustomerUid'],
       linkedCustomerName: j['linkedCustomerName'],
+      offMonths: (j['offMonths'] as List? ?? []).map((e) => e.toString()).toSet(),
     );
   }
 }

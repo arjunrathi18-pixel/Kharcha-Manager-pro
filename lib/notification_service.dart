@@ -107,6 +107,22 @@ class NotificationService {
     } catch (_) {}
   }
 
+  // Shows a notification right now (budget alerts).
+  static Future<void> showNow(String key, String title, String body) async {
+    if (!_initialized) await init();
+    if (!_initialized) return;
+    const androidDetails = AndroidNotificationDetails(
+      'budget_alerts',
+      'Budget alerts',
+      channelDescription: 'Tells you when a monthly budget is nearly used up or crossed',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+    try {
+      await _plugin.show(_notifId(key), title, body, const NotificationDetails(android: androidDetails));
+    } catch (_) {}
+  }
+
   static Future<void> scheduleNote(ScheduledNote n) async {
     if (!_initialized) await init();
     if (!_initialized) return;

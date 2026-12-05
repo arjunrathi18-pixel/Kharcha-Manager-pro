@@ -603,3 +603,29 @@ ParsedReceipt parseReceipt(List<String> rows) {
     confidence: confidence,
   );
 }
+
+// The same keyword rules, handed to the Android side so a bank payment can be put in
+// the right category even while the app is closed.
+List<Map<String, dynamic>> exportCategoryRules() {
+  final out = <Map<String, dynamic>>[];
+  for (final c in globalCustomCategories) {
+    final label = (c['label'] ?? '').toLowerCase().trim();
+    final sectionKey = c['sectionKey'] ?? '';
+    if (label.length < 3 || sectionKey.isEmpty) continue;
+    final isVehicle = sectionKey.startsWith('vehicle_');
+    final section = isVehicle ? 'vehicle' : sectionKey;
+    if (section != 'home' && section != 'personal' && section != 'vehicle') continue;
+    out.add({
+      'custom': true,
+      'section': section,
+      'category': c['key'],
+      'vehicleType': isVehicle ? sectionKey.substring('vehicle_'.length) : null,
+      'strong': [label],
+      'weak': <String>[],
+    });
+  }
+  for (final r in _rules) {
+    out.add({'section': r.section, 'category': r.category, 'strong': r.strong, 'weak': r.weak});
+  }
+  return out;
+}

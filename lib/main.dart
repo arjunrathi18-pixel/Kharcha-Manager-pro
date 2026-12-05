@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,7 +8,9 @@ import 'models.dart';
 import 'helpers.dart';
 import 'notification_service.dart';
 import 'notify_plan.dart';
+import 'translations.dart';
 import 'sms_service.dart';
+import 'receipt_parser.dart';
 import 'auto_track_logic.dart';
 import 'screens/auth_screen.dart';
 import 'screens/lock_screen.dart';
@@ -564,35 +567,110 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
 
   // Adds transactions found by the SMS tracker (expense or income). Each one has a
   // fixed id, so the same SMS can never be added twice.
+  String _lastNativeSync = '';
+
+  // Hands the phone the confirmed payees, keyword rules and category list (only when they changed).
+  void _syncNative() {
+    final rules = exportCategoryRules();
+    final cats = exportPickerCategories();
+    final sig = jsonEncode([payeeRules, rules, cats]);
+    if (sig == _lastNativeSync) return;
+    _lastNativeSync = sig;
+    SmsService.syncData(rules: payeeRules, catRules: rules, categories: cats);
+  }
+
   Future<int> importAutoTxns() async {
     if (_importingAuto || currentUid == null || !docLoaded) return 0;
     _importingAuto = true;
     try {
+      _syncNative();
+      final edits = await SmsService.getEdits();
       final pending = await SmsService.getPending();
-      if (pending.isEmpty) return 0;
-      var added = 0;
+      if (pending.isEmpty && edits.isEmpty) return 0;
+
+      final editById = {for (final x in edits) x.id: x};
+      final doneEdits = <String>[];
       final ids = <String>[];
+      final learn = <Entry>[];
+      var added = 0;
+      var changed = false;
+
       setState(() {
         for (final t in pending) {
           final e = entryFromTxn(t, rules: payeeRules);
+          final ed = editById[t.id];
+          if (ed != null) {
+            applyAutoEdit(e, ed);
+            learn.add(e);
+            doneEdits.add(t.id);
+          }
           if (!entries.any((x) => x.id == e.id)) {
             entries.add(e);
             added++;
+            changed = true;
           }
           ids.add(t.id);
         }
+        for (final ed in edits) {
+          if (doneEdits.contains(ed.id)) continue;
+          final idx = entries.indexWhere((x) => x.id == 'sms-${ed.id}');
+          if (idx != -1) {
+            applyAutoEdit(entries[idx], ed);
+            learn.add(entries[idx]);
+            changed = true;
+          }
+          doneEdits.add(ed.id);
+        }
       });
-      if (added > 0) await _pushEntries();
+
+      // remember "this payee = this category" for next time
+      var learned = false;
+      for (final e in learn) {
+        final key = payeeKey(payeeOf(e));
+        if (key.isEmpty) continue;
+        payeeRules[key] = ruleOf(e);
+        learned = true;
+      }
+      if (changed) await _pushEntries();
+      for (final t in pending) {
+        final ne = entries.where((x) => x.id == 'sms-${t.id}');
+        if (ne.isNotEmpty) _budgetAlertFor(ne.first);
+      }
+      if (learned) {
+        await _docRef?.update({'payeeRules': payeeRules});
+        _syncNative();
+      }
       await SmsService.ack(ids);
+      await SmsService.ackEdits(doneEdits);
       return added;
     } finally {
       _importingAuto = false;
     }
   }
 
+  // Tells you the moment an expense takes a section past 80% or 100% of its monthly budget.
+  void _budgetAlertFor(Entry e) {
+    if (!isExpenseSection(e.section)) return;
+    final limit = budgets[e.section] ?? 0;
+    if (limit <= 0) return;
+    final month = monthKeyOf(e.date);
+    if (month != monthKeyOf(todayISO())) return;
+    final spent = entries.where((x) => x.section == e.section && monthKeyOf(x.date) == month).fold<double>(0, (a, x) => a + x.amount);
+    final before = spent - e.amount;
+    final name = secLabelFor(e.section, 'en');
+    if (before < limit && spent >= limit) {
+      NotificationService.showNow('budget-${e.section}-$month-100', '$name budget crossed',
+          'You have spent ${fmtRs(spent)} of your ${fmtRs(limit)} monthly budget.');
+    } else if (before < limit * 0.8 && spent >= limit * 0.8) {
+      NotificationService.showNow('budget-${e.section}-$month-80', '$name budget: 80% used',
+          '${fmtRs(spent)} of ${fmtRs(limit)} spent this month.');
+    }
+  }
+
   void addEntry(Entry e) {
     setState(() => entries.add(e));
     _pushEntries();
+    _budgetAlertFor(e);
   }
 
   void updateEntry(Entry updated) {
@@ -783,6 +861,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
   void savePayeeRule(String key, Map<String, dynamic> rule) {
     setState(() => payeeRules[key] = rule);
     _docRef?.update({'payeeRules': payeeRules});
+    _syncNative();
   }
 
   void updatePlannerPrefs(PlannerPrefs p) {
@@ -886,6 +965,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         'pricePerLitre': c.pricePerLitre,
         'leaves': c.leaves.entries.map((e) => {'date': e.key, 'reason': e.value}).toList(),
         'quantityOverrides': c.quantityOverrides.entries.map((e) => {'date': e.key, 'quantity': e.value}).toList(),
+        'offMonths': c.offMonths.toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {
@@ -1003,6 +1083,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
       title: appName,
       debugShowCheckedModeBanner: false,
       theme: theme,
+      navigatorObservers: [routeObserver],
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snap) {
