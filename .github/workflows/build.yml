@@ -36,23 +36,24 @@ jobs:
           rename_file monthly_report_screens.dart monthly_report_screen.dart
 
           REQUIRED="\
-            lib/auto_track_logic.dart lib/grocery_data.dart lib/helpers.dart lib/ics_export.dart \
-            lib/main.dart lib/models.dart lib/muhurat.dart lib/notification_service.dart \
-            lib/notify_plan.dart lib/panchang.dart lib/panchang_data.dart \
-            lib/panchang_history_data.dart lib/price_history.dart lib/receipt_parser.dart \
-            lib/screens/auth_screen.dart lib/screens/auto_review_sheet.dart \
+            lib/auto_track_logic.dart lib/biometric.dart lib/grocery_data.dart lib/helpers.dart \
+            lib/ics_export.dart lib/main.dart lib/models.dart lib/muhurat.dart \
+            lib/notification_service.dart lib/notify_plan.dart lib/panchang.dart \
+            lib/panchang_data.dart lib/panchang_history_data.dart lib/price_history.dart \
+            lib/receipt_parser.dart lib/screens/auth_screen.dart \
+            lib/screens/auto_history_screen.dart lib/screens/auto_review_sheet.dart \
             lib/screens/auto_track_screen.dart lib/screens/bill_image_screen.dart \
             lib/screens/entry_sheet.dart lib/screens/grocery_screens.dart \
             lib/screens/history_screen.dart lib/screens/home_shell.dart lib/screens/lock_screen.dart \
             lib/screens/milk_link_screen.dart lib/screens/monthly_report_screen.dart \
             lib/screens/planner_screen.dart lib/screens/profile_screen.dart \
-            lib/screens/receipt_scan_screen.dart lib/screens/recurring_screen.dart \
-            lib/screens/savings_goals_screen.dart lib/screens/service_tracker_screen.dart \
-            lib/screens/settings_and_more.dart lib/screens/share_card_screen.dart \
-            lib/screens/tabs.dart lib/screens/tithi_events_screen.dart \
-            lib/screens/universal_search_view.dart lib/screens/utility_screens.dart \
-            lib/screens/vendor_milk_screen.dart lib/service_logic.dart lib/sms_service.dart \
-            lib/translations.dart"
+            lib/screens/qr_scan_screen.dart lib/screens/receipt_scan_screen.dart \
+            lib/screens/recurring_screen.dart lib/screens/savings_goals_screen.dart \
+            lib/screens/service_tracker_screen.dart lib/screens/settings_and_more.dart \
+            lib/screens/share_card_screen.dart lib/screens/tabs.dart \
+            lib/screens/tithi_events_screen.dart lib/screens/universal_search_view.dart \
+            lib/screens/utility_screens.dart lib/screens/vendor_milk_screen.dart \
+            lib/service_logic.dart lib/sms_service.dart lib/translations.dart"
 
           # A required file that is somewhere else (or with different letter case) gets moved into place.
           for f in $REQUIRED; do
@@ -100,11 +101,13 @@ jobs:
             done
           }
           check lib/auto_track_logic.dart 4060
+          check lib/auto_track_logic.dart 5697
+          check lib/biometric.dart 1173 BiometricGate
           check lib/grocery_data.dart 4895 GroceryItem GroceryCategory
-          check lib/helpers.dart 3591
+          check lib/helpers.dart 3744
           check lib/ics_export.dart 2476 IcsEvent
-          check lib/main.dart 37927 StartupErrorApp KharchaApp
-          check lib/models.dart 20490 Category Entry Reminder RecurringExpense MilkCustomer GoalContribution SavingsGoal PlanItem PlannerPrefs TithiEvent ServiceSettings
+          check lib/main.dart 39852 StartupErrorApp KharchaApp
+          check lib/models.dart 21611 Category ServicePart Entry Reminder RecurringExpense MilkCustomer GoalContribution SavingsGoal PlanItem PlannerPrefs TithiEvent ServiceSettings
           check lib/muhurat.dart 6874 City SunTimes TimeRange DayMuhurat
           check lib/notification_service.dart 5139 ScheduledNote NotificationService
           check lib/notify_plan.dart 4052
@@ -112,33 +115,35 @@ jobs:
           check lib/panchang_data.dart 65472
           check lib/panchang_history_data.dart 144011
           check lib/price_history.dart 5006 PriceStats MonthTotal
-          check lib/receipt_parser.dart 21441 ReceiptResult ParsedReceipt
-          check lib/screens/auth_screen.dart 20349 SavedAccount AccountVault AuthScreen
+          check lib/receipt_parser.dart 22355 ReceiptResult ParsedReceipt
+          check lib/screens/auth_screen.dart 20718 SavedAccount AccountVault AuthScreen
+          check lib/screens/auto_history_screen.dart 8915 AutoHistoryScreen
           check lib/screens/auto_review_sheet.dart 7616 AutoReviewSheet
-          check lib/screens/auto_track_screen.dart 12462 AutoTrackScreen
+          check lib/screens/auto_track_screen.dart 13420 AutoTrackScreen
           check lib/screens/bill_image_screen.dart 12714 MilkBillData BillImageScreen
-          check lib/screens/entry_sheet.dart 11322 EntrySheet
+          check lib/screens/entry_sheet.dart 17274 EntrySheet
           check lib/screens/grocery_screens.dart 16147 GroceryScreen GroceryItemSheet QuickAmountSheet
           check lib/screens/history_screen.dart 16176 PriceChangeChip LastPurchaseCard PriceTrendChart PriceAnalyticsCard MonthTotalsCard HistoryEntryTile HistoryScreen
-          check lib/screens/home_shell.dart 34574 HomeShell
-          check lib/screens/lock_screen.dart 2606 LockScreen
-          check lib/screens/milk_link_screen.dart 13293 MyMilkLinkScreen LinkedVendorDetailScreen
+          check lib/screens/home_shell.dart 38036 HomeShell
+          check lib/screens/lock_screen.dart 3381 LockScreen
+          check lib/screens/milk_link_screen.dart 14472 MyMilkLinkScreen LinkedVendorDetailScreen
           check lib/screens/monthly_report_screen.dart 7440 MonthlyReportScreen
           check lib/screens/planner_screen.dart 55412 PlannerScreen
-          check lib/screens/profile_screen.dart 6012 ProfileAvatar ProfileScreen
+          check lib/screens/profile_screen.dart 3024 ProfileAvatar ProfileScreen
+          check lib/screens/qr_scan_screen.dart 2720 QrScanScreen
           check lib/screens/receipt_scan_screen.dart 11922 ReceiptScanScreen
           check lib/screens/recurring_screen.dart 12233 RecurringExpensesScreen RecurringExpenseSheet
           check lib/screens/savings_goals_screen.dart 20444 SavingsGoalsScreen GoalDetailScreen
-          check lib/screens/service_tracker_screen.dart 17903 ServiceTrackerScreen
+          check lib/screens/service_tracker_screen.dart 20828 ServiceTrackerScreen
           check lib/screens/settings_and_more.dart 22249 RemindersScreen ExportScreen SettingsScreen AboutScreen FeedbackScreen
           check lib/screens/share_card_screen.dart 11453 ShareCardScreen PanchangDayCard PlanCard
-          check lib/screens/tabs.dart 55484 CategoryEntriesScreen EntryTile DashboardTab CalendarTab AnalyticsTab SearchTab AddTab CategoryPickerSheet AddTabPicker
+          check lib/screens/tabs.dart 56146 CategoryEntriesScreen EntryTile DashboardTab CalendarTab AnalyticsTab SearchTab AddTab CategoryPickerSheet AddTabPicker
           check lib/screens/tithi_events_screen.dart 17933 TithiEventsScreen
           check lib/screens/universal_search_view.dart 10066 UniversalSearchView
           check lib/screens/utility_screens.dart 64391 MilkScreen ElectricityScreen GasScreen RechargeScreen PresenceCalendarScreen
-          check lib/screens/vendor_milk_screen.dart 27363 VendorMilkScreen VendorCustomerDetailScreen
+          check lib/screens/vendor_milk_screen.dart 31230 VendorMilkScreen VendorCustomerDetailScreen
           check lib/service_logic.dart 5097 ServiceInfo
-          check lib/sms_service.dart 4858 AutoTxn VoiceInfo SmsStatus SmsService
+          check lib/sms_service.dart 7053 AutoTxn AutoEdit VoiceInfo SmsStatus SmsService
           check lib/translations.dart 5105
           echo "---- file sizes (bytes) ----"
           wc -c lib/*.dart lib/screens/*.dart | sort -n
@@ -239,10 +244,29 @@ jobs:
               flutterVersionName = "1.0"
           }
 
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          def keystoreProperties = new Properties()
+          if (keystorePropertiesFile.exists()) {
+              keystorePropertiesFile.withReader("UTF-8") { reader ->
+                  keystoreProperties.load(reader)
+              }
+          }
+
           android {
               namespace = "com.kharchamanager.kharcha_manager"
               compileSdk = 34
               ndkVersion = flutter.ndkVersion
+
+              signingConfigs {
+                  release {
+                      if (keystorePropertiesFile.exists()) {
+                          keyAlias keystoreProperties['keyAlias']
+                          keyPassword keystoreProperties['keyPassword']
+                          storeFile file(keystoreProperties['storeFile'])
+                          storePassword keystoreProperties['storePassword']
+                      }
+                  }
+              }
 
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_1_8
@@ -268,7 +292,7 @@ jobs:
 
               buildTypes {
                   release {
-                      signingConfig = signingConfigs.debug
+                      signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
                       proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
                   }
               }
@@ -293,6 +317,16 @@ jobs:
 
           sed -i 's#id "dev.flutter.flutter-gradle-plugin"#id "dev.flutter.flutter-gradle-plugin"\n    id "com.google.gms.google-services"#' android/app/build.gradle
 
+      - name: Use the fixed signing key (kharcha-release.jks) so every build can update the last one
+        run: |
+          if [ -f kharcha-release.jks ]; then
+            cp kharcha-release.jks android/app/kharcha-release.jks
+            printf 'storePassword=KharchaKey2026\nkeyPassword=KharchaKey2026\nkeyAlias=kharcha\nstoreFile=kharcha-release.jks\n' > android/key.properties
+            echo "Signing with the fixed release key"
+          else
+            echo "WARNING: kharcha-release.jks is not in the repo - signing with a temporary key, so this APK cannot update an older install"
+          fi
+
       - name: Copy google-services.json into place
         run: cp google-services.json android/app/google-services.json
 
@@ -305,8 +339,8 @@ jobs:
             "android.permission.RECEIVE_BOOT_COMPLETED" \
             "android.permission.SCHEDULE_EXACT_ALARM" \
             "android.permission.USE_EXACT_ALARM" \
-            "android.permission.RECEIVE_SMS" \
-            "android.permission.READ_SMS"; do
+            "android.permission.CAMERA" \
+            "android.permission.USE_BIOMETRIC"; do
             if ! grep -q "$PERM" "$MANIFEST"; then
               sed -i "0,/<manifest[^>]*>/s//&\n    <uses-permission android:name=\"$PERM\" \/>/" "$MANIFEST"
             fi
@@ -328,11 +362,69 @@ jobs:
           echo "---- AndroidManifest.xml (tail) ----"
           tail -30 "$MANIFEST"
 
-      - name: Add bank / UPI SMS tracking (Android code, receiver and voice)
+      - name: Write MainActivity (fingerprint lock needs a fragment activity)
         run: |
           DIR=android/app/src/main/kotlin/com/kharchamanager/kharcha_manager
           mkdir -p "$DIR"
           rm -f "$DIR/MainActivity.java"
+          cat > "$DIR/MainActivity.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import io.flutter.embedding.android.FlutterFragmentActivity
+
+          class MainActivity : FlutterFragmentActivity()
+          KTEOF
+
+      - name: Generate lib/firebase_options.dart from google-services.json
+        run: |
+          API_KEY=$(jq -r '.client[0].api_key[0].current_key' google-services.json)
+          APP_ID=$(jq -r '.client[0].client_info.mobilesdk_app_id' google-services.json)
+          SENDER_ID=$(jq -r '.project_info.project_number' google-services.json)
+          PROJECT_ID=$(jq -r '.project_info.project_id' google-services.json)
+          STORAGE_BUCKET=$(jq -r '.project_info.storage_bucket' google-services.json)
+
+          cat > lib/firebase_options.dart << EOF
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform => android;
+
+            static const FirebaseOptions android = FirebaseOptions(
+              apiKey: '$API_KEY',
+              appId: '$APP_ID',
+              messagingSenderId: '$SENDER_ID',
+              projectId: '$PROJECT_ID',
+              storageBucket: '$STORAGE_BUCKET',
+            );
+          }
+          EOF
+
+          echo "---- Generated firebase_options.dart ----"
+          cat lib/firebase_options.dart
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Remove old adaptive icon XML (forces new plain icon to be used)
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          rm -f android/app/src/main/res/values/colors.xml
+          find android/app/src/main/res -name "ic_launcher_background.xml" -delete
+          find android/app/src/main/res -name "ic_launcher_foreground.xml" -delete
+
+      - name: Generate app icons from source image
+        run: dart run flutter_launcher_icons
+
+      - name: Build APK 1 of 2 - LITE (no SMS permission, installs even with Play Protect on)
+        run: |
+          flutter build apk --release
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/kharcha-manager-LITE.apk
+
+      - name: Add bank / UPI SMS tracking, pop-up and voice (Android code, receivers, permissions)
+        run: |
+          DIR=android/app/src/main/kotlin/com/kharchamanager/kharcha_manager
+          mkdir -p "$DIR"
           cat > "$DIR/TxnParser.kt" << 'KTEOF'
           package com.kharchamanager.kharcha_manager
 
@@ -574,10 +666,36 @@ jobs:
               var rate: Float
                   get() = sp.getFloat("rate", 0.92f)
                   set(v) { sp.edit().putFloat("rate", v).apply() }
+
+              // data pushed from the app so a payment can be put in the right category even when the app is closed
+              var rulesJson: String // payee -> category the user already confirmed
+                  get() = sp.getString("rulesJson", "{}") ?: "{}"
+                  set(v) { sp.edit().putString("rulesJson", v).apply() }
+
+              var catRulesJson: String // keyword rules (shop / service names -> category)
+                  get() = sp.getString("catRulesJson", "[]") ?: "[]"
+                  set(v) { sp.edit().putString("catRulesJson", v).apply() }
+
+              var categoriesJson: String // every category the person can pick from
+                  get() = sp.getString("categoriesJson", "[]") ?: "[]"
+                  set(v) { sp.edit().putString("categoriesJson", v).apply() }
           }
 
-          fun ParsedTxn.toJson(id: String, sender: String, ts: Long): JSONObject {
+          fun JSONObject.strOrNull(key: String): String? {
+              if (isNull(key)) return null
+              val v = optString(key, "")
+              return if (v.isEmpty()) null else v
+          }
+
+          fun ParsedTxn.toJson(id: String, sender: String, ts: Long, pick: Pick? = null): JSONObject {
               val o = JSONObject()
+              if (pick != null) {
+                  o.put("section", pick.section)
+                  o.put("category", pick.category)
+                  o.put("vehicleType", pick.vehicleType ?: JSONObject.NULL)
+                  o.put("custom", pick.custom)
+                  o.put("fromRule", pick.fromRule)
+              }
               o.put("id", id)
               o.put("ts", ts)
               o.put("direction", direction)
@@ -650,6 +768,45 @@ jobs:
               }
 
               fun count(): Int = all().size
+
+              // ---- category changes made from the notification (applied by the app later) ----
+              private fun readObject(key: String): JSONObject {
+                  return try {
+                      JSONObject(sp.getString(key, "{}") ?: "{}")
+                  } catch (e: Exception) {
+                      JSONObject()
+                  }
+              }
+
+              fun setEdit(id: String, edit: JSONObject) {
+                  synchronized(LOCK) {
+                      val o = readObject("edits")
+                      o.put(id, edit)
+                      sp.edit().putString("edits", o.toString()).apply()
+                  }
+              }
+
+              fun edits(): List<JSONObject> {
+                  synchronized(LOCK) {
+                      val o = readObject("edits")
+                      val out = ArrayList<JSONObject>()
+                      val it = o.keys()
+                      while (it.hasNext()) {
+                          val k = it.next()
+                          val e = o.optJSONObject(k)
+                          if (e != null) out.add(e)
+                      }
+                      return out
+                  }
+              }
+
+              fun ackEdits(ids: List<String>) {
+                  synchronized(LOCK) {
+                      val o = readObject("edits")
+                      for (id in ids) o.remove(id)
+                      sp.edit().putString("edits", o.toString()).apply()
+                  }
+              }
           }
           KTEOF
           cat > "$DIR/Announcer.kt" << 'KTEOF'
@@ -808,6 +965,164 @@ jobs:
               }
           }
           KTEOF
+          cat > "$DIR/Categorizer.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          // Which category a payment goes to.
+          data class Pick(
+              val section: String,
+              val category: String,
+              val vehicleType: String?,
+              val custom: Boolean, // true for "Others": the payee name is kept as its label
+              val fromRule: Boolean, // true when the person already confirmed this payee before
+          )
+
+          // Works out a category from the payee (shop / person / UPI id) with the same keyword
+          // rules the app uses for receipt scanning, so it also works while the app is closed.
+          object Categorizer {
+              fun payeeKey(who: String): String {
+                  val k = who.lowercase().replace("@", "_").replace(".", "_").replace(Regex("[^a-z0-9_]"), "")
+                  return if (k.length < 3) "" else k
+              }
+
+              // short keywords must match whole words, longer ones can simply be contained
+              private fun has(text: String, kw: String): Boolean {
+                  if (kw.isEmpty()) return false
+                  if (kw.length <= 4) {
+                      return Regex("(^|[^a-z0-9])" + Regex.escape(kw) + "(\$|[^a-z0-9])").containsMatchIn(text)
+                  }
+                  return text.contains(kw)
+              }
+
+              private fun incomeKey(text: String): String {
+                  val t = text.lowercase()
+                  return when {
+                      t.contains("salary") || Regex("\\bsal\\b").containsMatchIn(t) -> "salary"
+                      t.contains("interest") -> "interest"
+                      Regex("\\brent\\b").containsMatchIn(t) -> "rent"
+                      t.contains("dividend") || t.contains("mutual fund") || t.contains("mf ") -> "investment"
+                      t.contains("freelance") || t.contains("invoice") -> "freelance"
+                      else -> "others"
+                  }
+              }
+
+              fun pick(ctx: Context, t: ParsedTxn): Pick {
+                  val cfg = SmsConfig(ctx)
+                  return pickWith(cfg.rulesJson, cfg.catRulesJson, t)
+              }
+
+              fun pickWith(rulesJson: String, catRulesJson: String, t: ParsedTxn): Pick {
+                  val who = t.counterparty.trim()
+
+                  // 1) a payee the person already confirmed
+                  val key = payeeKey(who)
+                  if (key.isNotEmpty()) {
+                      try {
+                          val r = JSONObject(rulesJson).optJSONObject(key)
+                          if (r != null) {
+                              val sec = r.optString("section", "")
+                              val cat = r.optString("category", "")
+                              if (sec.isNotEmpty() && cat.isNotEmpty()) {
+                                  return Pick(sec, cat, r.strOrNull("vehicleType"), r.optBoolean("custom", false), true)
+                              }
+                          }
+                      } catch (e: Exception) {
+                          // fall through to the keyword rules
+                      }
+                  }
+
+                  // 2) money coming in
+                  if (t.direction == "credit") {
+                      val k = incomeKey(who)
+                      return Pick("income", k, null, k == "others", false)
+                  }
+
+                  // 3) money going out: score the keyword rules
+                  val low = who.lowercase()
+                  if (low.isNotEmpty()) {
+                      try {
+                          val arr = JSONArray(catRulesJson)
+                          // the person's own categories win when their name appears
+                          for (i in 0 until arr.length()) {
+                              val o = arr.getJSONObject(i)
+                              if (!o.optBoolean("custom", false)) continue
+                              val strong = o.optJSONArray("strong")
+                              val label = if (strong != null && strong.length() > 0) strong.optString(0, "") else ""
+                              if (label.length >= 3 && has(low, label)) {
+                                  return Pick(o.getString("section"), o.getString("category"), o.strOrNull("vehicleType"), false, false)
+                              }
+                          }
+                          var best: JSONObject? = null
+                          var bestScore = 0
+                          for (i in 0 until arr.length()) {
+                              val o = arr.getJSONObject(i)
+                              if (o.optBoolean("custom", false)) continue
+                              var score = 0
+                              val strong = o.optJSONArray("strong")
+                              if (strong != null) {
+                                  for (j in 0 until strong.length()) {
+                                      // the payee is the "merchant", so a strong match also gets the +2 bonus
+                                      if (has(low, strong.optString(j, ""))) score += 5
+                                  }
+                              }
+                              var weakScore = 0
+                              val weak = o.optJSONArray("weak")
+                              if (weak != null) {
+                                  for (j in 0 until weak.length()) {
+                                      if (has(low, weak.optString(j, ""))) weakScore += 1
+                                  }
+                              }
+                              score += if (weakScore > 3) 3 else weakScore
+                              if (score > bestScore) {
+                                  bestScore = score
+                                  best = o
+                              }
+                          }
+                          if (best != null && bestScore >= 2) {
+                              var cat = best.getString("category")
+                              val sec = best.getString("section")
+                              var veh: String? = null
+                              if (sec == "vehicle") {
+                                  if (cat == "petrol") {
+                                      if (has(low, "diesel") || has(low, "hsd")) cat = "diesel" else if (has(low, "cng")) cat = "cng"
+                                  }
+                                  veh = when {
+                                      cat == "diesel" || cat == "cng" || cat == "tyres" -> "car"
+                                      has(low, "bike") || has(low, "scooter") || has(low, "motorcycle") -> "bike"
+                                      has(low, "car") || has(low, "suv") || has(low, "sedan") -> "car"
+                                      else -> "bike"
+                                  }
+                              }
+                              return Pick(sec, cat, veh, false, false)
+                          }
+                      } catch (e: Exception) {
+                          // fall through to Others
+                      }
+                  }
+                  return Pick("personal", "others", null, true, false)
+              }
+
+              // "Personal > Food" style text for the notification
+              fun labelOf(ctx: Context, p: Pick): String {
+                  try {
+                      val arr = JSONArray(SmsConfig(ctx).categoriesJson)
+                      for (i in 0 until arr.length()) {
+                          val o = arr.getJSONObject(i)
+                          if (o.optString("section", "") != p.section || o.optString("key", "") != p.category) continue
+                          if (p.section == "vehicle" && (o.strOrNull("vehicleType") ?: "bike") != (p.vehicleType ?: "bike")) continue
+                          return o.optString("group", p.section) + " > " + o.optString("label", p.category)
+                      }
+                  } catch (e: Exception) {
+                      // use the plain keys below
+                  }
+                  return p.section + " > " + p.category
+              }
+          }
+          KTEOF
           cat > "$DIR/SmsReceiver.kt" << 'KTEOF'
           package com.kharchamanager.kharcha_manager
 
@@ -822,38 +1137,70 @@ jobs:
           import android.os.Build
           import android.provider.Telephony
 
-          // The little "₹500 received" notification shown when a bank SMS is recognised.
+          // The pop-up shown the moment a bank SMS is recognised: what was added, to which
+          // category, with buttons to confirm or change it - without opening the app.
           object Notifier {
-              private const val CHANNEL = "auto_track"
+              private const val CHANNEL = "auto_track_v2"
 
               private fun rs(a: Double): String =
                   if (a == Math.floor(a)) "₹" + a.toLong().toString() else "₹" + String.format("%.2f", a)
 
+              private fun flags(): Int =
+                  PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+
+              private fun putPick(i: Intent, id: String, t: ParsedTxn, p: Pick) {
+                  i.putExtra("id", id)
+                  i.putExtra("dir", t.direction)
+                  i.putExtra("payee", t.counterparty)
+                  i.putExtra("section", p.section)
+                  i.putExtra("category", p.category)
+                  if (p.vehicleType != null) i.putExtra("vehicleType", p.vehicleType)
+                  i.putExtra("custom", p.custom)
+              }
+
               @SuppressLint("MissingPermission")
-              fun show(ctx: Context, t: ParsedTxn, id: String) {
+              fun show(ctx: Context, t: ParsedTxn, id: String, pick: Pick) {
                   try {
                       val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       if (Build.VERSION.SDK_INT >= 26) {
-                          nm.createNotificationChannel(NotificationChannel(CHANNEL, "Auto-tracked transactions", NotificationManager.IMPORTANCE_DEFAULT)) // API26
+                          val ch = NotificationChannel(CHANNEL, "New bank transactions", NotificationManager.IMPORTANCE_HIGH) // API26
+                          nm.createNotificationChannel(ch) // API26
                       }
                       val bank = if (t.bank == "your bank") "bank" else t.bank
                       val acct = if (t.account.isNotEmpty()) " ..${t.account}" else ""
-                      val title = if (t.direction == "credit") "${rs(t.amount)} received" else "${rs(t.amount)} spent"
-                      val who = if (t.counterparty.isNotEmpty()) (if (t.direction == "credit") " from " else " to ") + t.counterparty else ""
-                      val text = "$bank$acct$who - added to Kharcha Manager"
+                      val credit = t.direction == "credit"
+                      val title = if (credit) "${rs(t.amount)} received" else "${rs(t.amount)} paid"
+                      val who = if (t.counterparty.isNotEmpty()) (if (credit) "from " else "to ") + t.counterparty + " - " else ""
+                      val text = "$who$bank$acct"
+                      val big = "$text\nAdded to: ${Categorizer.labelOf(ctx, pick)}\nWrong category? Tap Change."
 
                       val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CHANNEL) else Notification.Builder(ctx) // API26
                       builder.setSmallIcon(ctx.applicationInfo.icon)
                       builder.setContentTitle(title)
-                      builder.setContentText(text)
+                      builder.setContentText("Added to ${Categorizer.labelOf(ctx, pick)}")
+                      builder.setSubText(text)
+                      builder.setStyle(Notification.BigTextStyle().bigText(big))
                       builder.setAutoCancel(true)
+                      if (Build.VERSION.SDK_INT < 26) {
+                          builder.setPriority(Notification.PRIORITY_HIGH)
+                          builder.setDefaults(Notification.DEFAULT_ALL)
+                      }
+
+                      val code = id.hashCode()
+                      val change = Intent(ctx, CategoryActivity::class.java)
+                      change.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      putPick(change, id, t, pick)
+                      builder.addAction(0, "Change", PendingIntent.getActivity(ctx, code, change, flags()))
+
+                      val ok = Intent(ctx, ActionReceiver::class.java)
+                      putPick(ok, id, t, pick)
+                      builder.addAction(0, "OK", PendingIntent.getBroadcast(ctx, code, ok, flags()))
 
                       val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
                       if (launch != null) {
-                          val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-                          builder.setContentIntent(PendingIntent.getActivity(ctx, 0, launch, flags))
+                          builder.setContentIntent(PendingIntent.getActivity(ctx, code + 1, launch, flags()))
                       }
-                      nm.notify(id.hashCode(), builder.build())
+                      nm.notify(code, builder.build())
                   } catch (e: Exception) {
                       // a missing notification must never stop the transaction from being saved
                   }
@@ -861,7 +1208,7 @@ jobs:
           }
 
           // Runs even when the app is closed: every incoming SMS is checked, bank / UPI
-          // transactions are saved for the app and announced aloud.
+          // transactions are saved for the app, shown as a pop-up and announced aloud.
           class SmsReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
@@ -878,10 +1225,11 @@ jobs:
 
                   val txn = TxnParser.parse(sender, body) ?: return
                   val id = TxnParser.idOf(sender, body)
-                  val isNew = PendingStore(app).add(id, txn.toJson(id, sender, System.currentTimeMillis()))
+                  val pick = Categorizer.pick(app, txn)
+                  val isNew = PendingStore(app).add(id, txn.toJson(id, sender, System.currentTimeMillis(), pick))
                   if (!isNew) return
 
-                  Notifier.show(app, txn, id)
+                  Notifier.show(app, txn, id, pick)
 
                   if (cfg.voice) {
                       val pending = goAsync()
@@ -895,6 +1243,112 @@ jobs:
               }
           }
           KTEOF
+          cat > "$DIR/CategoryActivity.kt" << 'KTEOF'
+          package com.kharchamanager.kharcha_manager
+
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.app.NotificationManager
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Bundle
+          import android.widget.Toast
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          // "OK" on the pop-up: the category was right, remember it.
+          class ActionReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val id = intent.getStringExtra("id") ?: return
+                  val edit = JSONObject()
+                  edit.put("id", id)
+                  edit.put("section", intent.getStringExtra("section") ?: "")
+                  edit.put("category", intent.getStringExtra("category") ?: "")
+                  edit.put("vehicleType", intent.getStringExtra("vehicleType") ?: JSONObject.NULL)
+                  edit.put("custom", intent.getBooleanExtra("custom", false))
+                  edit.put("checked", true)
+                  PendingStore(context.applicationContext).setEdit(id, edit)
+                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  nm.cancel(id.hashCode())
+              }
+          }
+
+          // "Change" on the pop-up: a small chooser over whatever app is open, so the category
+          // can be corrected without opening Kharcha Manager.
+          class CategoryActivity : Activity() {
+              private var txnId = ""
+              private var credit = false
+              private val groups = LinkedHashMap<String, MutableList<JSONObject>>()
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  txnId = intent.getStringExtra("id") ?: ""
+                  credit = (intent.getStringExtra("dir") ?: "debit") == "credit"
+                  if (txnId.isEmpty()) {
+                      finish()
+                      return
+                  }
+                  loadGroups()
+                  if (groups.isEmpty()) {
+                      Toast.makeText(this, "Open Kharcha Manager once to load the categories.", Toast.LENGTH_LONG).show()
+                      finish()
+                      return
+                  }
+                  if (groups.size == 1) showCategories(groups.keys.first()) else showGroups()
+              }
+
+              private fun loadGroups() {
+                  try {
+                      val arr = JSONArray(SmsConfig(applicationContext).categoriesJson)
+                      for (i in 0 until arr.length()) {
+                          val o = arr.getJSONObject(i)
+                          val isIncome = o.optString("section", "") == "income"
+                          if (isIncome != credit) continue
+                          val g = o.optString("group", "")
+                          groups.getOrPut(g) { ArrayList() }.add(o)
+                      }
+                  } catch (e: Exception) {
+                      groups.clear()
+                  }
+              }
+
+              private fun showGroups() {
+                  val names = groups.keys.toTypedArray()
+                  AlertDialog.Builder(this)
+                      .setTitle("Which section is this payment for?")
+                      .setItems(names) { _, which -> showCategories(names[which]) }
+                      .setOnCancelListener { finish() }
+                      .show()
+              }
+
+              private fun showCategories(group: String) {
+                  val items = groups[group] ?: return
+                  val labels = items.map { it.optString("label", it.optString("key", "")) }.toTypedArray()
+                  val b = AlertDialog.Builder(this)
+                      .setTitle(if (credit) "Pick the income category" else "Pick the category - $group")
+                      .setItems(labels) { _, which -> choose(items[which]) }
+                      .setOnCancelListener { finish() }
+                  if (groups.size > 1) b.setNegativeButton("Back") { _, _ -> showGroups() }
+                  b.show()
+              }
+
+              private fun choose(o: JSONObject) {
+                  val edit = JSONObject()
+                  edit.put("id", txnId)
+                  edit.put("section", o.optString("section", ""))
+                  edit.put("category", o.optString("key", ""))
+                  edit.put("vehicleType", o.strOrNull("vehicleType") ?: JSONObject.NULL)
+                  edit.put("custom", o.optBoolean("custom", false))
+                  edit.put("checked", true)
+                  PendingStore(applicationContext).setEdit(txnId, edit)
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  nm.cancel(txnId.hashCode())
+                  Toast.makeText(this, "Saved: " + o.optString("group", "") + " > " + o.optString("label", ""), Toast.LENGTH_LONG).show()
+                  finish()
+              }
+          }
+          KTEOF
           cat > "$DIR/MainActivity.kt" << 'KTEOF'
           package com.kharchamanager.kharcha_manager
 
@@ -903,13 +1357,13 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.speech.tts.TextToSpeech
-          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.android.FlutterFragmentActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodCall
           import io.flutter.plugin.common.MethodChannel
           import org.json.JSONObject
 
-          class MainActivity : FlutterActivity() {
+          class MainActivity : FlutterFragmentActivity() {
               private val channelName = "kharcha/sms"
               private val permRequestCode = 4417
               private var permissionResult: MethodChannel.Result? = null
@@ -941,6 +1395,11 @@ jobs:
                       "mode" to o.optString("mode"),
                       "ref" to o.optString("ref"),
                       "sender" to o.optString("sender"),
+                      "section" to o.optString("section", ""),
+                      "category" to o.optString("category", ""),
+                      "vehicleType" to o.strOrNull("vehicleType"),
+                      "custom" to o.optBoolean("custom", false),
+                      "fromRule" to o.optBoolean("fromRule", false),
                   )
               }
 
@@ -986,6 +1445,32 @@ jobs:
                       }
 
                       "getPending" -> result.success(PendingStore(app).all().map { toMap(it) })
+
+                      "syncData" -> {
+                          call.argument<String>("rules")?.let { cfg.rulesJson = it }
+                          call.argument<String>("catRules")?.let { cfg.catRulesJson = it }
+                          call.argument<String>("categories")?.let { cfg.categoriesJson = it }
+                          result.success(true)
+                      }
+
+                      "getEdits" -> result.success(
+                          PendingStore(app).edits().map {
+                              mapOf(
+                                  "id" to it.optString("id"),
+                                  "section" to it.optString("section", ""),
+                                  "category" to it.optString("category", ""),
+                                  "vehicleType" to it.strOrNull("vehicleType"),
+                                  "custom" to it.optBoolean("custom", false),
+                                  "checked" to it.optBoolean("checked", false),
+                              )
+                          }
+                      )
+
+                      "ackEdits" -> {
+                          val ids = call.argument<List<String>>("ids") ?: emptyList()
+                          PendingStore(app).ackEdits(ids)
+                          result.success(true)
+                      }
 
                       "ackPending" -> {
                           val ids = call.argument<List<String>>("ids") ?: emptyList()
@@ -1070,7 +1555,7 @@ jobs:
                               val ts = if (di >= 0) c.getLong(di) else System.currentTimeMillis()
                               val txn = TxnParser.parse(sender, body) ?: continue
                               val id = TxnParser.idOf(sender, body)
-                              if (store.add(id, txn.toJson(id, sender, ts))) added++
+                              if (store.add(id, txn.toJson(id, sender, ts, Categorizer.pick(applicationContext, txn)))) added++
                           }
                       }
                   }
@@ -1087,59 +1572,27 @@ jobs:
           }
           KTEOF
           MANIFEST=android/app/src/main/AndroidManifest.xml
+          for PERM in "android.permission.RECEIVE_SMS" "android.permission.READ_SMS"; do
+            if ! grep -q "$PERM" "$MANIFEST"; then
+              sed -i "0,/<manifest[^>]*>/s//&\n    <uses-permission android:name=\"$PERM\" \/>/" "$MANIFEST"
+            fi
+          done
           if ! grep -q "SmsReceiver" "$MANIFEST"; then
-            sed -i 's#</application>#        <receiver android:name="com.kharchamanager.kharcha_manager.SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n    </application>#' "$MANIFEST"
+            sed -i 's#</application>#        <receiver android:name="com.kharchamanager.kharcha_manager.SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n        <receiver android:name="com.kharchamanager.kharcha_manager.ActionReceiver" android:exported="false" />\n        <activity android:name="com.kharchamanager.kharcha_manager.CategoryActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />\n    </application>#' "$MANIFEST"
           fi
           echo "---- Kotlin files ----"
           ls -la "$DIR"
           echo "---- AndroidManifest.xml ----"
           cat "$MANIFEST"
 
-      - name: Generate lib/firebase_options.dart from google-services.json
+      - name: Build APK 2 of 2 - AUTO (reads bank SMS, shows the pop-up, speaks)
         run: |
-          API_KEY=$(jq -r '.client[0].api_key[0].current_key' google-services.json)
-          APP_ID=$(jq -r '.client[0].client_info.mobilesdk_app_id' google-services.json)
-          SENDER_ID=$(jq -r '.project_info.project_number' google-services.json)
-          PROJECT_ID=$(jq -r '.project_info.project_id' google-services.json)
-          STORAGE_BUCKET=$(jq -r '.project_info.storage_bucket' google-services.json)
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk out/kharcha-manager-AUTO.apk
+          ls -la out
 
-          cat > lib/firebase_options.dart << EOF
-          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
-
-          class DefaultFirebaseOptions {
-            static FirebaseOptions get currentPlatform => android;
-
-            static const FirebaseOptions android = FirebaseOptions(
-              apiKey: '$API_KEY',
-              appId: '$APP_ID',
-              messagingSenderId: '$SENDER_ID',
-              projectId: '$PROJECT_ID',
-              storageBucket: '$STORAGE_BUCKET',
-            );
-          }
-          EOF
-
-          echo "---- Generated firebase_options.dart ----"
-          cat lib/firebase_options.dart
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Remove old adaptive icon XML (forces new plain icon to be used)
-        run: |
-          rm -rf android/app/src/main/res/mipmap-anydpi-v26
-          rm -f android/app/src/main/res/values/colors.xml
-          find android/app/src/main/res -name "ic_launcher_background.xml" -delete
-          find android/app/src/main/res -name "ic_launcher_foreground.xml" -delete
-
-      - name: Generate app icons from source image
-        run: dart run flutter_launcher_icons
-
-      - name: Build APK (release)
-        run: flutter build apk --release
-
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kharcha-manager-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: kharcha-manager-apks
+          path: out/*.apk
