@@ -20,6 +20,7 @@ import 'tithi_events_screen.dart';
 import 'service_tracker_screen.dart';
 import 'auto_track_screen.dart';
 import 'auto_review_sheet.dart';
+import 'auto_history_screen.dart';
 import 'profile_screen.dart';
 import '../auto_track_logic.dart';
 import '../price_history.dart';
@@ -196,13 +197,53 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with RouteAware {
   int tabIndex = 0;
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   // ---- auto-detected transactions: "is this category right?" ----
   bool _reviewOpen = false;
   final Set<String> _reviewSkipped = {};
+
+  // ---- back button: return to the menu you opened a screen from ----
+  bool _drawerTapped = false;
+  bool _reopenDrawer = false;
+  String _openGroup = '';
+
+  void _markDrawerTap() {
+    _drawerTapped = true;
+    Future.delayed(const Duration(milliseconds: 700), () => _drawerTapped = false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPushNext() {
+    _reopenDrawer = _drawerTapped;
+    _drawerTapped = false;
+  }
+
+  @override
+  void didPopNext() {
+    if (_reopenDrawer) {
+      _reopenDrawer = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) scaffoldKey.currentState?.openEndDrawer();
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAutoReview());
+  }
 
   @override
   void initState() {
@@ -266,6 +307,22 @@ class _HomeShellState extends State<HomeShell> {
             Navigator.pop(context);
             _checkAutoReview(force: true);
           },
+          onUpdateEntry: widget.onUpdateEntry,
+          onSavePayeeRule: widget.onSavePayeeRule,
+        ),
+      ),
+    );
+  }
+
+  void openAutoHistory() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AutoHistoryScreen(
+          entries: widget.entries,
+          onUpdateEntry: widget.onUpdateEntry,
+          onDeleteEntry: widget.onDeleteEntry,
+          onSavePayeeRule: widget.onSavePayeeRule,
         ),
       ),
     );
@@ -708,7 +765,12 @@ class _HomeShellState extends State<HomeShell> {
       SearchTab(entries: widget.entries, onDelete: widget.onDeleteEntry, onEdit: openEditEntry, lang: widget.lang),
     ];
 
-    return Scaffold(
+    return PopScope(
+      canPop: tabIndex == 0,
+      onPopInvoked: (didPop) {
+        if (!didPop) setState(() => tabIndex = 0);
+      },
+      child: Scaffold(
       key: scaffoldKey,
       appBar: AppBar(
         leadingWidth: 56,
@@ -753,6 +815,7 @@ class _HomeShellState extends State<HomeShell> {
             GestureDetector(
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openProfile();
               },
               child: Container(
@@ -780,7 +843,7 @@ class _HomeShellState extends State<HomeShell> {
                     const SizedBox(height: 4),
                     Text(widget.userEmail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     const SizedBox(height: 8),
-                    const Text('Tap to edit profile', style: TextStyle(color: goldColor, fontSize: 11, fontWeight: FontWeight.w600)),
+                    const Text("Developed by HOUSE OF D'VISHA", style: TextStyle(color: goldColor, fontSize: 11, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -788,17 +851,36 @@ class _HomeShellState extends State<HomeShell> {
             Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                initiallyExpanded: true,
+                initiallyExpanded: _openGroup == 'Money & Auto Tracking',
+                onExpansionChanged: (open) {
+                  if (open) {
+                    _openGroup = 'Money & Auto Tracking';
+                  } else if (_openGroup == 'Money & Auto Tracking') {
+                    _openGroup = '';
+                  }
+                },
                 leading: const Icon(Icons.account_balance_wallet_outlined, color: goldColor),
                 title: const Text('Money & Auto Tracking', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
                   ListTile(
+              contentPadding: const EdgeInsets.only(left: 30, right: 16),
+              leading: const Icon(Icons.swap_vert),
+              title: const Text('Transaction History'),
+              subtitle: const Text('Money in and out', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(context);
+                _markDrawerTap();
+                openAutoHistory();
+              },
+            ),
+            ListTile(
               contentPadding: const EdgeInsets.only(left: 30, right: 16),
               leading: const Icon(Icons.bolt),
               title: const Text('Auto Tracking'),
               subtitle: const Text('Bank & UPI SMS, voice', style: TextStyle(fontSize: 11)),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openAutoTrack();
               },
             ),
@@ -808,6 +890,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Savings Goals'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openGoals();
               },
             ),
@@ -817,6 +900,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Recurring Expenses'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -838,6 +922,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Monthly Report'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -854,6 +939,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Export / Backup'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -874,7 +960,14 @@ class _HomeShellState extends State<HomeShell> {
             Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                initiallyExpanded: false,
+                initiallyExpanded: _openGroup == 'Home & Vehicle',
+                onExpansionChanged: (open) {
+                  if (open) {
+                    _openGroup = 'Home & Vehicle';
+                  } else if (_openGroup == 'Home & Vehicle') {
+                    _openGroup = '';
+                  }
+                },
                 leading: const Icon(Icons.home_work_outlined, color: goldColor),
                 title: const Text('Home & Vehicle', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
@@ -884,6 +977,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Service Reminders'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openServiceTracker();
               },
             ),
@@ -893,6 +987,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('My Milk Link'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -907,7 +1002,14 @@ class _HomeShellState extends State<HomeShell> {
             Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                initiallyExpanded: false,
+                initiallyExpanded: _openGroup == 'Planner & Panchang',
+                onExpansionChanged: (open) {
+                  if (open) {
+                    _openGroup = 'Planner & Panchang';
+                  } else if (_openGroup == 'Planner & Panchang') {
+                    _openGroup = '';
+                  }
+                },
                 leading: const Icon(Icons.event_note_outlined, color: goldColor),
                 title: const Text('Planner & Panchang', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
@@ -917,6 +1019,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Planner & Panchang'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openPlanner();
               },
             ),
@@ -926,6 +1029,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Hindu Birthdays & Shraddh'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 openTithiEvents();
               },
             ),
@@ -935,6 +1039,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Reminders'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -956,7 +1061,14 @@ class _HomeShellState extends State<HomeShell> {
             Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                initiallyExpanded: false,
+                initiallyExpanded: _openGroup == 'Settings & Help',
+                onExpansionChanged: (open) {
+                  if (open) {
+                    _openGroup = 'Settings & Help';
+                  } else if (_openGroup == 'Settings & Help') {
+                    _openGroup = '';
+                  }
+                },
                 leading: const Icon(Icons.settings_outlined, color: goldColor),
                 title: const Text('Settings & Help', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
@@ -966,6 +1078,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Settings'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -989,6 +1102,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Share App'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Share.share(
                   'I use $appName to track my daily expenses, milk accounts, and vehicle petrol/km costing. You should try it too!',
                   subject: appName,
@@ -1001,6 +1115,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Feedback / Suggestion'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen()));
               },
             ),
@@ -1010,6 +1125,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('About Us'),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()));
               },
             ),
@@ -1022,6 +1138,7 @@ class _HomeShellState extends State<HomeShell> {
               title: const Text('Sign Out', style: TextStyle(color: expenseColor)),
               onTap: () {
                 Navigator.pop(context);
+                _markDrawerTap();
                 confirmSignOut();
               },
             ),
@@ -1040,6 +1157,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: const Icon(Icons.search), label: navLabelFor('Search', widget.lang)),
         ],
       ),
+    ),
     );
   }
 }

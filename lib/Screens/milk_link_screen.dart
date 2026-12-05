@@ -1,3 +1,5 @@
+import 'package:qr_flutter/qr_flutter.dart';
+import 'qr_scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -68,6 +70,29 @@ class _MyMilkLinkScreenState extends State<MyMilkLinkScreen> {
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 4, color: goldColor),
                       ),
                     ),
+                  if (!loading && code != null && code!.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                        child: QrImageView(
+                          data: '$linkQrPrefix$code',
+                          version: QrVersions.auto,
+                          size: 190,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Center(
+                      child: Text(
+                        'Your milkman can scan this QR from the app instead of typing the code',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -211,6 +236,7 @@ class _LinkedVendorDetailScreenState extends State<LinkedVendorDetailScreen> {
             }
           }
 
+          final offMonths = (data['offMonths'] as List? ?? []).map((e) => e.toString()).toSet();
           final daysInMonth = DateTime(cursor.year, cursor.month + 1, 0).day;
           final startWeekday = DateTime(cursor.year, cursor.month, 1).weekday % 7;
           final now = DateTime.now();
@@ -218,7 +244,7 @@ class _LinkedVendorDetailScreenState extends State<LinkedVendorDetailScreen> {
           double litres = 0;
           for (int d = 1; d <= daysInMonth; d++) {
             final iso = '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-            litres += effectiveMilkQty(iso, overrides, notes, litresPerDay);
+            litres += effectiveMilkQty(iso, overrides, notes, litresPerDay, offMonths: offMonths);
           }
           final amount = litres * pricePerLitre;
 
@@ -255,7 +281,7 @@ class _LinkedVendorDetailScreenState extends State<LinkedVendorDetailScreen> {
                           final day = i - startWeekday + 1;
                           final dateObj = DateTime(cursor.year, cursor.month, day);
                           final iso = DateFormat('yyyy-MM-dd').format(dateObj);
-                          final qty = effectiveMilkQty(iso, overrides, notes, litresPerDay);
+                          final qty = effectiveMilkQty(iso, overrides, notes, litresPerDay, offMonths: offMonths);
                           final hasOverride = overrides.containsKey(iso) || notes.containsKey(iso);
                           final isLeave = hasOverride && qty <= 0;
                           final isPartial = hasOverride && qty > 0;

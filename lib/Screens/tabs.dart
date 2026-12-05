@@ -77,6 +77,12 @@ class EntryTile extends StatelessWidget {
       sub += ' · ${entry.quantity}$unit';
     }
     if (entry.odometer != null) sub += ' · ${fmtNum(entry.odometer)} km';
+    var extra = '';
+    if (entry.parts.isNotEmpty) extra = entry.parts.map((p) => p.name).join(', ');
+    if (entry.labour != null && entry.labour! > 0) {
+      final split = 'Parts ${fmtRs(entry.partsTotal)} + Service ${fmtRs(entry.labour!)}';
+      extra = extra.isEmpty ? split : '$extra\n$split';
+    }
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -85,7 +91,15 @@ class EntryTile extends StatelessWidget {
         child: ListTile(
           leading: Icon(cat?.icon ?? Icons.more_horiz, color: color),
           title: Text(entry.label(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-          subtitle: Text(sub, style: const TextStyle(fontSize: 11.5)),
+          subtitle: extra.isEmpty
+              ? Text(sub, style: const TextStyle(fontSize: 11.5))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(sub, style: const TextStyle(fontSize: 11.5)),
+                    Text(extra, style: const TextStyle(fontSize: 11, color: goldColor)),
+                  ],
+                ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -175,7 +189,7 @@ class DashboardTab extends StatelessWidget {
     };
 
     void openSection(String k) {
-      final filtered = entries.where((e) => e.section == k).toList();
+      final filtered = entries.where((e) => e.section == k && monthKeyOf(e.date) == thisMonth).toList();
       if (k == 'home' && !milkRecordedThisMonth) {
         for (int d = 1; d <= todayDay; d++) {
           final iso = DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, d));
@@ -199,7 +213,7 @@ class DashboardTab extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => CategoryEntriesScreen(title: secLabelFor(k, lang), entries: filtered, onEdit: onEditEntry),
+          builder: (_) => CategoryEntriesScreen(title: '${secLabelFor(k, lang)} - ${DateFormat('MMMM yyyy').format(now)}', entries: filtered, onEdit: onEditEntry),
         ),
       );
     }

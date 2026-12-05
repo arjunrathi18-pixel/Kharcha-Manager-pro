@@ -1,3 +1,4 @@
+import 'qr_scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -77,10 +78,32 @@ class _VendorMilkScreenState extends State<VendorMilkScreen> {
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                     const SizedBox(height: 8),
-                    TextField(
-                      controller: linkCodeCtrl,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(labelText: 'Customer Link Code'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: linkCodeCtrl,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(labelText: 'Customer Link Code'),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Scan QR code',
+                          icon: const Icon(Icons.qr_code_scanner, color: goldColor),
+                          onPressed: () async {
+                            final scanned = await Navigator.push<String>(
+                              dialogContext,
+                              MaterialPageRoute(builder: (_) => const QrScanScreen()),
+                            );
+                            if (scanned != null && scanned.isNotEmpty) {
+                              setDialogState(() {
+                                linkCodeCtrl.text = scanned;
+                                linkStatus = 'Code scanned - tap Save to link this customer.';
+                              });
+                            }
+                          },
+                        ),
+                      ],
                     ),
                     if (linkStatus != null)
                       Padding(
@@ -190,7 +213,7 @@ class _VendorMilkScreenState extends State<VendorMilkScreen> {
                       double litresTillToday = 0;
                       for (int d = 1; d <= todayDay; d++) {
                         final iso = '${now.year}-${now.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-                        litresTillToday += effectiveMilkQty(iso, c.quantityOverrides, c.leaves, c.litresPerDay);
+                        litresTillToday += effectiveMilkQty(iso, c.quantityOverrides, c.leaves, c.litresPerDay, offMonths: c.offMonths);
                       }
                       final amountTillToday = litresTillToday * c.pricePerLitre;
 
@@ -274,10 +297,55 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
   bool dayHasOverride(String iso) => customer.quantityOverrides.containsKey(iso) || customer.leaves.containsKey(iso);
 
+  bool _monthIsOff(String iso) => customer.offMonths.contains(iso.substring(0, 7));
+
+  // one tap: this customer did not get milk that day
+  void quickLeave(String iso) {
+    if (_monthIsOff(iso)) return;
+    setState(() {
+      customer.quantityOverrides[iso] = 0;
+      customer.leaves[iso] = customer.leaves[iso] ?? 'Leave';
+    });
+    pushUpdate();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Leave marked for ${DateFormat('d MMM').format(DateTime.parse(iso))}'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            setState(() {
+              customer.quantityOverrides.remove(iso);
+              customer.leaves.remove(iso);
+            });
+            pushUpdate();
+          },
+        ),
+      ),
+    );
+  }
+
+  void setMonthOff(DateTime month, bool off) {
+    final key = DateFormat('yyyy-MM').format(month);
+    setState(() {
+      if (off) {
+        customer.offMonths.add(key);
+      } else {
+        customer.offMonths.remove(key);
+      }
+    });
+    pushUpdate();
+  }
+
   Future<void> handleDayTap(String iso, bool isFuture) async {
     if (isFuture) return;
+    if (_monthIsOff(iso)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Milk is switched off for this customer this month. Turn it on to change days.')),
+      );
+      return;
+    }
 
-    final currentQty = effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay);
+    final currentQty = effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay, offMonths: customer.offMonths);
     final hasOverride = dayHasOverride(iso);
     final qtyCtrl = TextEditingController(text: currentQty == currentQty.roundToDouble() ? currentQty.toStringAsFixed(0) : currentQty.toString());
     final noteCtrl = TextEditingController(text: customer.leaves[iso] ?? '');
@@ -293,11 +361,27 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
             children: [
               Text('Normal day: ${customer.litresPerDay} L', style: const TextStyle(fontSize: 11, color: Colors.grey)),
               const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.block, size: 16),
+                    label: const Text('Leave (no milk)'),
+                    onPressed: () => Navigator.pop(context, 'leave'),
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.local_drink, size: 16),
+                    label: const Text('Normal'),
+                    onPressed: () => Navigator.pop(context, 'reset'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Litres delivered this day (0 = leave)'),
-                autofocus: true,
+                autofocus: false,
               ),
               const SizedBox(height: 10),
               TextField(
@@ -317,6 +401,10 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
       },
     );
 
+    if (action == 'leave') {
+      quickLeave(iso);
+      return;
+    }
     if (action == 'reset') {
       setState(() {
         customer.quantityOverrides.remove(iso);
@@ -345,7 +433,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
     int adjustedDays = 0;
     for (int d = 1; d <= uptoDay; d++) {
       final iso = '$year-${month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-      litres += effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay);
+      litres += effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay, offMonths: customer.offMonths);
       if (dayHasOverride(iso)) adjustedDays++;
     }
     return {'litres': litres, 'adjustedDays': adjustedDays};
@@ -603,6 +691,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
     final adjustedDaysThisMonth = fullMonthTotals['adjustedDays']!.toInt();
     final finalAmount = totalLitres * customer.pricePerLitre;
 
+    final isOff = customer.offMonths.contains(DateFormat('yyyy-MM').format(cursor));
     final firstDay = DateTime(cursor.year, cursor.month, 1);
     final lastDay = DateTime(cursor.year, cursor.month, daysInMonth);
     final rangeLabel = '${DateFormat('d MMM').format(firstDay)} - ${DateFormat('d MMM yyyy').format(lastDay)}';
@@ -629,9 +718,23 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
                       IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => setState(() => cursor = DateTime(cursor.year, cursor.month + 1))),
                     ],
                   ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: !isOff,
+                    onChanged: (on) => setMonthOff(cursor, !on),
+                    title: Text(
+                      isOff ? 'Milk is OFF for this customer this month' : 'Milk is going to this customer this month',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      isOff ? 'No milk and no bill for this month. Turn it on to resume.' : 'Switch off to pause this customer for the whole month.',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
-                    child: Text('Tap any date to mark a leave or edit how much milk this customer got that day.', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                    child: Text('Tap a date to edit it, or long-press for an instant leave.', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   ),
                   GridView.builder(
                     shrinkWrap: true,
@@ -643,7 +746,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
                       final day = i - startWeekday + 1;
                       final dateObj = DateTime(cursor.year, cursor.month, day);
                       final iso = DateFormat('yyyy-MM-dd').format(dateObj);
-                      final dayQty = effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay);
+                      final dayQty = effectiveMilkQty(iso, customer.quantityOverrides, customer.leaves, customer.litresPerDay, offMonths: customer.offMonths);
                       final isLeave = dayHasOverride(iso) && dayQty <= 0;
                       final isPartial = dayHasOverride(iso) && dayQty > 0;
                       final isFuture = dateObj.isAfter(DateTime(now.year, now.month, now.day));
@@ -651,7 +754,10 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
                       Color bg;
                       Color? textColor;
-                      if (isFuture) {
+                      if (isOff) {
+                        bg = Colors.grey.withOpacity(0.12);
+                        textColor = Colors.grey;
+                      } else if (isFuture) {
                         bg = Colors.grey.withOpacity(0.08);
                         textColor = Colors.grey;
                       } else if (isLeave) {
@@ -667,6 +773,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
                       return InkWell(
                         onTap: isFuture ? null : () => handleDayTap(iso, isFuture),
+                        onLongPress: (isFuture || isOff) ? null : () => quickLeave(iso),
                         child: Container(
                           margin: const EdgeInsets.all(2),
                           decoration: BoxDecoration(

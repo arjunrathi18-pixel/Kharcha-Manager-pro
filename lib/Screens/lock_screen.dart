@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../helpers.dart';
+import '../biometric.dart';
 
 class LockScreen extends StatefulWidget {
   final String pin;
@@ -14,6 +15,22 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   final ctrl = TextEditingController();
   bool err = false;
+  bool bioAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tryFingerprint(auto: true);
+  }
+
+  Future<void> _tryFingerprint({bool auto = false}) async {
+    final can = await BiometricGate.available();
+    if (!mounted) return;
+    setState(() => bioAvailable = can);
+    if (!can) return;
+    final ok = await BiometricGate.verify('Unlock Kharcha Manager');
+    if (ok && mounted) widget.onUnlock();
+  }
 
   void submit() {
     if (ctrl.text == widget.pin) {
@@ -74,6 +91,15 @@ class _LockScreenState extends State<LockScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: goldColor, foregroundColor: Colors.black87),
               child: const Text('Unlock'),
             ),
+            if (bioAvailable)
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: TextButton.icon(
+                  onPressed: _tryFingerprint,
+                  icon: const Icon(Icons.fingerprint, color: goldColor),
+                  label: const Text('Use fingerprint', style: TextStyle(color: goldColor)),
+                ),
+              ),
             if (err)
               const Padding(
                 padding: EdgeInsets.only(top: 12),

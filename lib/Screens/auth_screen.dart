@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
 import '../helpers.dart';
+import '../biometric.dart';
 
 /* ============================== SAVED ACCOUNTS ============================== */
 // Remembered logins live in the phone's encrypted storage (Android Keystore),
@@ -209,6 +210,17 @@ class _AuthScreenState extends State<AuthScreen> {
       error = null;
       info = null;
     });
+    // anyone holding an unlocked phone should not get in with one tap: check the fingerprint first
+    final verified = await BiometricGate.confirm('Confirm it is you to log in');
+    if (!verified) {
+      if (mounted) {
+        setState(() {
+          busyEmail = null;
+          error = 'Fingerprint check was not completed. Try again, or use another account.';
+        });
+      }
+      return;
+    }
     try {
       final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(email: a.email, password: a.password);
       final name = cred.user?.displayName ?? a.name;
@@ -301,7 +313,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 6),
         const Text(
-          'Money, milk, vehicle, festivals and reminders - all in one place',
+          'Every rupee tracked. Every day planned.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.4),
         ),

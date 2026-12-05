@@ -4,12 +4,15 @@ import '../models.dart';
 import '../helpers.dart';
 import '../sms_service.dart';
 import '../auto_track_logic.dart';
+import 'auto_history_screen.dart';
 
 class AutoTrackScreen extends StatefulWidget {
   final List<Entry> entries;
   final Future<int> Function() onImportPending;
   final void Function(String id) onDeleteEntry;
   final VoidCallback onReview;
+  final void Function(Entry) onUpdateEntry;
+  final void Function(String key, Map<String, dynamic> rule) onSavePayeeRule;
 
   const AutoTrackScreen({
     super.key,
@@ -17,6 +20,8 @@ class AutoTrackScreen extends StatefulWidget {
     required this.onImportPending,
     required this.onDeleteEntry,
     required this.onReview,
+    required this.onUpdateEntry,
+    required this.onSavePayeeRule,
   });
 
   @override
@@ -130,10 +135,15 @@ class _AutoTrackScreenState extends State<AutoTrackScreen> with WidgetsBindingOb
   Widget _permissionCard() {
     if (!status.supported) {
       return _card(
-        title: 'Not available here',
+        title: 'Not included in this version',
         icon: Icons.info_outline,
         children: const [
-          Text('Automatic tracking reads bank SMS, so it works only on an Android phone.', style: TextStyle(fontSize: 12.5)),
+          Text(
+            'This is the LITE version of the app, which does not read SMS so that it installs even with Play Protect on. '
+            'To get automatic tracking, install the AUTO version (kharcha-manager-AUTO.apk) from the same download. '
+            'Your data is the same in both - just log in with the same account.',
+            style: TextStyle(fontSize: 12.5, height: 1.4),
+          ),
         ],
       );
     }
@@ -368,6 +378,28 @@ class _AutoTrackScreenState extends State<AutoTrackScreen> with WidgetsBindingOb
               ),
             );
           }),
+        if (auto.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AutoHistoryScreen(
+                      entries: widget.entries,
+                      onUpdateEntry: widget.onUpdateEntry,
+                      onDeleteEntry: widget.onDeleteEntry,
+                      onSavePayeeRule: widget.onSavePayeeRule,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.history, size: 18),
+                label: const Text('View full transaction history'),
+              ),
+            ),
+          ),
         if (shown.isNotEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 6),

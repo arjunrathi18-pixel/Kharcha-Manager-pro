@@ -459,6 +459,86 @@ class _ServiceTrackerScreenState extends State<ServiceTrackerScreen> {
     );
   }
 
+  // Total spent on services, split into spare parts and service charge, plus every part bought.
+  Widget _costCard(List<Entry> services) {
+    if (services.isEmpty) return const SizedBox();
+    double total = 0, parts = 0, labour = 0;
+    final byPart = <String, List<double>>{}; // name -> [times bought, money spent]
+    for (final e in services) {
+      total += e.amount;
+      parts += e.partsTotal;
+      labour += e.labour ?? 0;
+      for (final p in e.parts) {
+        final k = p.name.trim();
+        if (k.isEmpty) continue;
+        final cur = byPart.putIfAbsent(k, () => [0, 0]);
+        cur[0] += 1;
+        cur[1] += p.amount;
+      }
+    }
+    final other = total - parts - labour;
+    final sorted = byPart.entries.toList()..sort((a, b) => b.value[1].compareTo(a.value[1]));
+
+    Widget stat(String label, double v, Color c) {
+      return Expanded(
+        child: Column(
+          children: [
+            Text(fmtRs(v), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: c)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.receipt_long, color: goldColor, size: 18),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Total service spending', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5))),
+                Text(fmtRs(total), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: goldColor)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('${services.length} ${services.length == 1 ? 'service' : 'services'}', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                stat('Spare parts', parts, expenseColor),
+                stat('Service charge', labour, incomeColor),
+                if (other > 0.5) stat('Not split', other, Colors.grey),
+              ],
+            ),
+            if (sorted.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('Spare parts bought', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const SizedBox(height: 6),
+              ...sorted.take(12).map((en) {
+                final times = en.value[0].toInt();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(times > 1 ? '${en.key}  x$times' : en.key, style: const TextStyle(fontSize: 12.5))),
+                      Text(fmtRs(en.value[1]), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final info = computeServiceInfo(widget.entries, vt, _settings);
@@ -489,6 +569,7 @@ class _ServiceTrackerScreenState extends State<ServiceTrackerScreen> {
           ),
           const SizedBox(height: 10),
           _statusCard(info),
+          _costCard(services),
           const SizedBox(height: 4),
           _historyCard(services),
           const SizedBox(height: 20),

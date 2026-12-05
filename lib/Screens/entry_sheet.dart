@@ -45,12 +45,154 @@ class _EntrySheetState extends State<EntrySheet> {
   String? err;
   bool saving = false;
   String lastEdited = 'qty';
+  final List<_PartRow> partRows = [];
+  final labourCtrl = TextEditingController();
+
+  static const List<String> _bikeParts = [
+    'Engine oil', 'Oil filter', 'Air filter', 'Spark plug', 'Chain set', 'Chain lube', 'Brake pads',
+    'Brake shoes', 'Clutch plate', 'Clutch cable', 'Accelerator cable', 'Battery', 'Front tyre', 'Rear tyre',
+    'Tube', 'Headlight bulb', 'Indicator bulb', 'Fork oil', 'Carburettor cleaning', 'Mirror', 'Horn',
+  ];
+  static const List<String> _carParts = [
+    'Engine oil', 'Oil filter', 'Air filter', 'Cabin / AC filter', 'Fuel filter', 'Spark plugs', 'Brake pads',
+    'Brake fluid', 'Coolant', 'Clutch plate', 'Battery', 'Tyre', 'Wiper blades', 'Headlight bulb',
+    'Wheel alignment', 'Wheel balancing', 'Shock absorber', 'Timing belt', 'Gear oil', 'Washer fluid', 'Washing / polish',
+  ];
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  // total = parts + service charge (still editable by hand afterwards)
+  void _recalcServiceTotal() {
+    var total = double.tryParse(labourCtrl.text) ?? 0;
+    for (final r in partRows) {
+      total += double.tryParse(r.amt.text) ?? 0;
+    }
+    setState(() {
+      amountCtrl.text = total > 0 ? _num(total) : '';
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final r in partRows) {
+      r.dispose();
+    }
+    labourCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _servicePartsCard() {
+    final suggestions = widget.vehicleType == 'car' ? _carParts : _bikeParts;
+    final used = partRows.map((r) => r.name.text.trim().toLowerCase()).toSet();
+    final partsSum = partRows.fold<double>(0, (a, r) => a + (double.tryParse(r.amt.text) ?? 0));
+    final labour = double.tryParse(labourCtrl.text) ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: goldColor.withOpacity(0.45)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.build_circle_outlined, color: goldColor, size: 18),
+                SizedBox(width: 8),
+                Text('Spare parts & service charge', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tap a part to add it and enter its price. The total above fills in by itself.',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              children: suggestions.where((x) => !used.contains(x.toLowerCase())).map((x) {
+                return ActionChip(
+                  label: Text(x, style: const TextStyle(fontSize: 11.5)),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => partRows.add(_PartRow(x, ''))),
+                );
+              }).toList(),
+            ),
+            ...partRows.asMap().entries.map((en) {
+              final i = en.key;
+              final r = en.value;
+              return Padding(
+                key: ObjectKey(r),
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: r.name,
+                        decoration: const InputDecoration(labelText: 'Part', isDense: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: r.amt,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Price', prefixText: '₹ ', isDense: true),
+                        onChanged: (_) => _recalcServiceTotal(),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        final removed = partRows.removeAt(i);
+                        removed.dispose();
+                        _recalcServiceTotal();
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }),
+            TextButton.icon(
+              onPressed: () => setState(() => partRows.add(_PartRow('', ''))),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add another part'),
+            ),
+            TextField(
+              controller: labourCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Service / labour charge', prefixText: '₹ ', isDense: true),
+              onChanged: (_) => _recalcServiceTotal(),
+            ),
+            if (partsSum > 0 || labour > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Parts ₹${_num(partsSum)}  +  Service charge ₹${_num(labour)}  =  ₹${_num(partsSum + labour)}',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: goldColor),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     final ex = widget.existing;
     date = ex?.date ?? widget.date;
+    if (ex != null && widget.section == 'vehicle' && widget.category.key == 'service') {
+      for (final p in ex.parts) {
+        partRows.add(_PartRow(p.name, _num(p.amount)));
+      }
+      if (ex.labour != null && ex.labour! > 0) labourCtrl.text = _num(ex.labour!);
+    }
     if (ex != null) {
       if (widget.category.qty) {
         qtyCtrl.text = ex.quantity?.toString() ?? '1';
@@ -148,6 +290,13 @@ class _EntrySheetState extends State<EntrySheet> {
       notes: notesCtrl.text.trim(),
       customLabel: widget.category.custom ? customCtrl.text.trim() : '',
       createdAt: widget.existing?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+      parts: isServiceCat
+          ? partRows
+              .where((r) => r.name.text.trim().isNotEmpty && (double.tryParse(r.amt.text) ?? 0) > 0)
+              .map((r) => ServicePart(name: r.name.text.trim(), amount: double.parse(r.amt.text)))
+              .toList()
+          : <ServicePart>[],
+      labour: isServiceCat ? double.tryParse(labourCtrl.text) : null,
     );
 
     await Future.delayed(const Duration(milliseconds: 150));
@@ -274,6 +423,7 @@ class _EntrySheetState extends State<EntrySheet> {
                   decoration: InputDecoration(labelText: tr('Amount', widget.lang), prefixText: '₹ '),
                   onChanged: (_) => setState(() {}),
                 ),
+              if (isServiceCat) _servicePartsCard(),
               if (widget.category.trackOdo)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -329,5 +479,18 @@ class _EntrySheetState extends State<EntrySheet> {
         ),
       ),
     );
+  }
+}
+
+class _PartRow {
+  final TextEditingController name;
+  final TextEditingController amt;
+  _PartRow(String n, String a)
+      : name = TextEditingController(text: n),
+        amt = TextEditingController(text: a);
+
+  void dispose() {
+    name.dispose();
+    amt.dispose();
   }
 }
