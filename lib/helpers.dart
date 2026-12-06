@@ -58,8 +58,10 @@ double effectiveMilkQty(
   double defaultQty, {
   Set<String>? offMonths,
 }) {
-  // a month switched OFF (milk not coming) has no milk and no expense at all
-  if (offMonths != null && date.length >= 7 && offMonths.contains(date.substring(0, 7))) return 0.0;
+  // a month switched OFF is manual: nothing is automatic, only the days you marked count
+  if (offMonths != null && date.length >= 7 && offMonths.contains(date.substring(0, 7))) {
+    return overrides.containsKey(date) ? overrides[date]! : 0.0;
+  }
   if (overrides.containsKey(date)) return overrides[date]!;
   if (notes.containsKey(date)) return 0.0;
   return defaultQty;
