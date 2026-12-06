@@ -16,6 +16,7 @@ class MilkBillData {
   final double pricePerLitre;
   final Map<String, double> overrides;
   final Map<String, String> notes;
+  final Set<String> offMonths;
 
   const MilkBillData({
     required this.partyLabel,
@@ -25,6 +26,7 @@ class MilkBillData {
     required this.pricePerLitre,
     required this.overrides,
     required this.notes,
+    this.offMonths = const {},
   });
 }
 
@@ -175,7 +177,7 @@ class _BillCard extends StatelessWidget {
 
     for (int d = 1; d <= daysInMonth; d++) {
       final iso = '${m.year}-${m.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-      final qty = effectiveMilkQty(iso, data.overrides, data.notes, data.litresPerDay);
+      final qty = effectiveMilkQty(iso, data.overrides, data.notes, data.litresPerDay, offMonths: data.offMonths);
       final hasOverride = data.overrides.containsKey(iso) || data.notes.containsKey(iso);
       litres += qty;
 

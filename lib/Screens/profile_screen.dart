@@ -4,17 +4,17 @@ import '../helpers.dart';
 // The round profile picture is always the Kharcha Manager logo.
 class ProfileAvatar extends StatelessWidget {
   final String? photoB64; // kept so existing callers still compile; the logo is always shown
-  final String name;
+  final String name; // kept for the same reason
   final double radius;
 
   const ProfileAvatar({super.key, required this.photoB64, required this.name, this.radius = 20});
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? 'K' : name.trim()[0].toUpperCase();
     return Container(
       width: radius * 2,
       height: radius * 2,
+      padding: EdgeInsets.all(radius * 0.06),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.white,
@@ -23,11 +23,11 @@ class ProfileAvatar extends StatelessWidget {
       child: ClipOval(
         child: Image.asset(
           logoAsset,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => Container(
             alignment: Alignment.center,
             decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFF0CE85), goldDeep])),
-            child: Text(initial, style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: radius * 0.95)),
+            child: Text('K', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w900, fontSize: radius * 1.05)),
           ),
         ),
       ),

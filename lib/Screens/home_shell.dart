@@ -314,6 +314,24 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     );
   }
 
+  void openVendorMilk({bool addCustomer = false}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VendorMilkScreen(
+          vendorUid: widget.userId,
+          customers: widget.milkCustomers,
+          onAddCustomer: widget.onAddMilkCustomer,
+          onUpdateCustomer: widget.onUpdateMilkCustomer,
+          onDeleteCustomer: widget.onDeleteMilkCustomer,
+          onAddEntry: widget.onAddEntry,
+          onResolveLinkCode: widget.onResolveLinkCode,
+          autoAdd: addCustomer,
+        ),
+      ),
+    );
+  }
+
   void openAutoHistory() {
     Navigator.push(
       context,
@@ -741,6 +759,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
         serviceSettings: widget.serviceSettings,
         onOpenService: openServiceTracker,
         milkOffMonths: widget.milkOffMonths,
+        milkMode: widget.milkMode,
         milkLitresPerDay: widget.milkLitresPerDay,
         milkPricePerLitre: widget.milkPricePerLitre,
         onEditEntry: openEditEntry,
@@ -981,10 +1000,34 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
                 openServiceTracker();
               },
             ),
-                  ListTile(
+                  if (widget.milkMode == 'vendor') ...[
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 30, right: 16),
+                leading: const Icon(Icons.groups_outlined),
+                title: const Text('Milk Customers'),
+                subtitle: const Text('Daily milk, bills, payments', style: TextStyle(fontSize: 11)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _markDrawerTap();
+                  openVendorMilk();
+                },
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 30, right: 16),
+                leading: const Icon(Icons.qr_code_scanner),
+                title: const Text('Add Customer (scan QR)'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _markDrawerTap();
+                  openVendorMilk(addCustomer: true);
+                },
+              ),
+              ] else
+              ListTile(
               contentPadding: const EdgeInsets.only(left: 30, right: 16),
               leading: const Icon(Icons.link),
               title: const Text('My Milk Link'),
+              subtitle: const Text('Code and QR for your milkman', style: TextStyle(fontSize: 11)),
               onTap: () {
                 Navigator.pop(context);
                 _markDrawerTap();

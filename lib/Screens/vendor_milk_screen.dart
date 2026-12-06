@@ -14,6 +14,7 @@ class VendorMilkScreen extends StatefulWidget {
   final void Function(String) onDeleteCustomer;
   final void Function(Entry) onAddEntry;
   final Future<Map<String, String>?> Function(String) onResolveLinkCode;
+  final bool autoAdd; // open the Add Customer window right away (menu: Add Customer by QR)
 
   const VendorMilkScreen({
     super.key,
@@ -24,6 +25,7 @@ class VendorMilkScreen extends StatefulWidget {
     required this.onDeleteCustomer,
     required this.onAddEntry,
     required this.onResolveLinkCode,
+    this.autoAdd = false,
   });
 
   @override
@@ -31,6 +33,16 @@ class VendorMilkScreen extends StatefulWidget {
 }
 
 class _VendorMilkScreenState extends State<VendorMilkScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openAddCustomerDialog();
+      });
+    }
+  }
+
   Future<void> openAddCustomerDialog({MilkCustomer? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
@@ -299,6 +311,90 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
   bool _monthIsOff(String iso) => customer.offMonths.contains(iso.substring(0, 7));
 
+  static String _litreText(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  // A switched-off month is MANUAL: only the days you mark are counted for this customer.
+  void _setManual(String iso, double? q) {
+    setState(() {
+      customer.leaves.remove(iso);
+      if (q == null) {
+        customer.quantityOverrides.remove(iso);
+      } else {
+        customer.quantityOverrides[iso] = q;
+      }
+    });
+    pushUpdate();
+  }
+
+  void manualToggle(String iso) {
+    final delivered = (customer.quantityOverrides[iso] ?? 0) > 0;
+    _setManual(iso, delivered ? null : customer.litresPerDay);
+  }
+
+  Future<void> _manualDay(String iso) async {
+    final current = customer.quantityOverrides[iso] ?? 0;
+    final ctrl = TextEditingController(text: _litreText(current > 0 ? current : customer.litresPerDay));
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text('Milk on ${DateFormat('d MMM').format(DateTime.parse(iso))}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'This month is manual, so only the days you mark are counted.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Litres delivered', suffixText: 'L'),
+              ),
+            ],
+          ),
+          actions: [
+            if (current > 0) TextButton(onPressed: () => Navigator.pop(dialogContext, 'clear'), child: const Text('Not delivered')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Save')),
+          ],
+        );
+      },
+    );
+    if (action == 'save') {
+      final q = double.tryParse(ctrl.text.trim());
+      if (q != null && q > 0) _setManual(iso, q);
+    } else if (action == 'clear') {
+      _setManual(iso, null);
+    }
+  }
+
+  // Milk started late for this customer: every day before the chosen day is marked "not started".
+  Future<void> startFrom(DateTime month) async {
+    final first = DateTime(month.year, month.month, 1);
+    final last = DateTime(month.year, month.month + 1, 0);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: first,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'First day milk was delivered',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      for (var d = first; d.isBefore(picked); d = d.add(const Duration(days: 1))) {
+        final iso = DateFormat('yyyy-MM-dd').format(d);
+        customer.quantityOverrides[iso] = 0;
+        customer.leaves[iso] = 'Not started';
+      }
+    });
+    pushUpdate();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Milk is counted from ${DateFormat('d MMM').format(picked)}')));
+    }
+  }
+
   // one tap: this customer did not get milk that day
   void quickLeave(String iso) {
     if (_monthIsOff(iso)) return;
@@ -339,9 +435,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
   Future<void> handleDayTap(String iso, bool isFuture) async {
     if (isFuture) return;
     if (_monthIsOff(iso)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Milk is switched off for this customer this month. Turn it on to change days.')),
-      );
+      await _manualDay(iso);
       return;
     }
 
@@ -557,6 +651,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
                             pricePerLitre: customer.pricePerLitre,
                             overrides: Map<String, double>.from(customer.quantityOverrides),
                             notes: Map<String, String>.from(customer.leaves),
+                          offMonths: customer.offMonths,
                           ),
                           caption:
                               'Milk bill for ${customer.name} - ${DateFormat('MMMM yyyy').format(cursor)}: ${litres.toStringAsFixed(1)} L x ₹${customer.pricePerLitre.toStringAsFixed(2)} = ${fmtRs(amount)}',
@@ -724,17 +819,26 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
                     value: !isOff,
                     onChanged: (on) => setMonthOff(cursor, !on),
                     title: Text(
-                      isOff ? 'Milk is OFF for this customer this month' : 'Milk is going to this customer this month',
+                      isOff ? 'Manual month for this customer' : 'Milk goes every day this month',
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     subtitle: Text(
-                      isOff ? 'No milk and no bill for this month. Turn it on to resume.' : 'Switch off to pause this customer for the whole month.',
+                      isOff ? 'Nothing is counted by itself. Tap only the days milk was delivered.' : 'Switch off if milk goes on only a few days - then you mark just those days.',
                       style: const TextStyle(fontSize: 11.5),
                     ),
                   ),
+                  if (!isOff)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => startFrom(cursor),
+                        icon: const Icon(Icons.event_available, size: 18),
+                        label: const Text('Milk started late? Pick the first day'),
+                      ),
+                    ),
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
-                    child: Text('Tap a date to edit it, or long-press for an instant leave.', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                    child: Text('Tap a date to edit it, or long-press for an instant leave (manual month: long-press = delivered).', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   ),
                   GridView.builder(
                     shrinkWrap: true,
@@ -754,7 +858,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
                       Color bg;
                       Color? textColor;
-                      if (isOff) {
+                      if (isOff && (customer.quantityOverrides[iso] ?? 0) <= 0) {
                         bg = Colors.grey.withOpacity(0.12);
                         textColor = Colors.grey;
                       } else if (isFuture) {
@@ -773,7 +877,7 @@ class _VendorCustomerDetailScreenState extends State<VendorCustomerDetailScreen>
 
                       return InkWell(
                         onTap: isFuture ? null : () => handleDayTap(iso, isFuture),
-                        onLongPress: (isFuture || isOff) ? null : () => quickLeave(iso),
+                        onLongPress: isFuture ? null : (isOff ? () => manualToggle(iso) : () => quickLeave(iso)),
                         child: Container(
                           margin: const EdgeInsets.all(2),
                           decoration: BoxDecoration(

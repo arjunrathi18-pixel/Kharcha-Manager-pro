@@ -71,6 +71,94 @@ class _MilkScreenState extends State<MilkScreen> {
 
   bool _monthIsOff(String iso) => localOffMonths.contains(iso.substring(0, 7));
 
+  static String _litreText(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  // A switched-off month is MANUAL: nothing is counted automatically, only the days you mark.
+  void _setManual(String iso, double? q) {
+    setState(() {
+      localLeaves.remove(iso);
+      if (q == null) {
+        localOverrides.remove(iso);
+      } else {
+        localOverrides[iso] = q;
+      }
+    });
+    if (q == null) {
+      widget.onResetDay(iso);
+    } else {
+      widget.onSetDayQuantity(iso, q, '');
+    }
+  }
+
+  void manualToggle(String iso) {
+    final delivered = (localOverrides[iso] ?? 0) > 0;
+    _setManual(iso, delivered ? null : widget.litresPerDay);
+  }
+
+  Future<void> _manualDay(String iso) async {
+    final current = localOverrides[iso] ?? 0;
+    final ctrl = TextEditingController(text: _litreText(current > 0 ? current : widget.litresPerDay));
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text('Milk on ${DateFormat('d MMM').format(DateTime.parse(iso))}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'This month is manual, so only the days you mark are counted.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Litres delivered', suffixText: 'L'),
+              ),
+            ],
+          ),
+          actions: [
+            if (current > 0) TextButton(onPressed: () => Navigator.pop(dialogContext, 'clear'), child: const Text('Not delivered')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Save')),
+          ],
+        );
+      },
+    );
+    if (action == 'save') {
+      final q = double.tryParse(ctrl.text.trim());
+      if (q != null && q > 0) _setManual(iso, q);
+    } else if (action == 'clear') {
+      _setManual(iso, null);
+    }
+  }
+
+  // Milk started late this month: every day before the chosen day is marked "not started".
+  Future<void> startFrom(DateTime month) async {
+    final first = DateTime(month.year, month.month, 1);
+    final last = DateTime(month.year, month.month + 1, 0);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: first,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'First day milk came',
+    );
+    if (picked == null || !mounted) return;
+    for (var d = first; d.isBefore(picked); d = d.add(const Duration(days: 1))) {
+      final iso = DateFormat('yyyy-MM-dd').format(d);
+      setState(() {
+        localOverrides[iso] = 0;
+        localLeaves[iso] = 'Not started';
+      });
+      widget.onSetDayQuantity(iso, 0, 'Not started');
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Milk is counted from ${DateFormat('d MMM').format(picked)}')));
+    }
+  }
+
   // one tap: today's milk did not come
   void quickLeave(String iso) {
     if (_monthIsOff(iso)) return;
@@ -110,9 +198,7 @@ class _MilkScreenState extends State<MilkScreen> {
 
   Future<void> handleDayTap(String iso, bool isFuture) async {
     if (_monthIsOff(iso)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Milk is switched off for this month. Turn it on to change days.')),
-      );
+      await _manualDay(iso);
       return;
     }
     if (isFuture) return;
@@ -488,20 +574,29 @@ class _MilkScreenState extends State<MilkScreen> {
                     value: !isOff,
                     onChanged: (on) => setMonthOff(cursor, !on),
                     title: Text(
-                      isOff ? 'Milk is OFF this month' : 'Milk is coming this month',
+                      isOff ? 'Manual month (not automatic)' : 'Milk comes every day this month',
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     subtitle: Text(
                       isOff
-                          ? 'No milk and no expense is counted. Turn it on when milk starts again.'
-                          : 'Switch off if no milk comes at all this month.',
+                          ? 'Nothing is counted by itself. Tap only the days milk actually came.'
+                          : 'Switch off if milk comes on only a few days - then you mark just those days.',
                       style: const TextStyle(fontSize: 11.5),
                     ),
                   ),
+                  if (!isOff)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => startFrom(cursor),
+                        icon: const Icon(Icons.event_available, size: 18),
+                        label: const Text('Milk started late? Pick the first day'),
+                      ),
+                    ),
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Tap a date to edit it, or long-press for an instant leave.',
+                      'Tap a date to edit it, or long-press for an instant leave (manual month: long-press = delivered).',
                       style: TextStyle(fontSize: 11.5, color: Colors.grey),
                     ),
                   ),
@@ -523,7 +618,7 @@ class _MilkScreenState extends State<MilkScreen> {
 
                       Color bg;
                       Color? textColor;
-                      if (isOff) {
+                      if (isOff && (localOverrides[iso] ?? 0) <= 0) {
                         bg = Colors.grey.withOpacity(0.12);
                         textColor = Colors.grey;
                       } else if (isFuture) {
@@ -542,7 +637,7 @@ class _MilkScreenState extends State<MilkScreen> {
 
                       return InkWell(
                         onTap: isFuture ? null : () => handleDayTap(iso, isFuture),
-                        onLongPress: (isFuture || isOff) ? null : () => quickLeave(iso),
+                        onLongPress: isFuture ? null : (isOff ? () => manualToggle(iso) : () => quickLeave(iso)),
                         child: Container(
                           margin: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
