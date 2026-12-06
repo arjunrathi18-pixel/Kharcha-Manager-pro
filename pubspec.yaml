@@ -39,6 +39,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - file_00000000b9c871fb9437d3793d64cfdb.png
 
 flutter_launcher_icons:
   android: true
