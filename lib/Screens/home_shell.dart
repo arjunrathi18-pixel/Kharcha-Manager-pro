@@ -21,6 +21,8 @@ import 'service_tracker_screen.dart';
 import 'auto_track_screen.dart';
 import 'auto_review_sheet.dart';
 import 'auto_history_screen.dart';
+import 'kundli_list_screen.dart';
+import '../kundli_profile.dart';
 import 'profile_screen.dart';
 import '../auto_track_logic.dart';
 import '../price_history.dart';
@@ -93,6 +95,11 @@ class HomeShell extends StatefulWidget {
   final void Function({String? name, String? photoB64, bool removePhoto}) onUpdateProfile;
   final Future<int> Function() onImportAuto;
   final Set<String> milkOffMonths;
+  final bool milkHomeUse;
+  final List<KundliProfile> kundlis;
+  final void Function(KundliProfile) onSaveKundli;
+  final void Function(String) onDeleteKundli;
+  final void Function(bool) onSetMilkHomeUse;
   final void Function(String monthKey, bool off) onSetMilkMonthOff;
   final void Function(String key, Map<String, dynamic> rule) onSavePayeeRule;
   final Future<String> Function() onEnsureMilkLinkCode;
@@ -176,6 +183,11 @@ class HomeShell extends StatefulWidget {
     required this.onUpdateProfile,
     required this.onImportAuto,
     required this.milkOffMonths,
+    required this.milkHomeUse,
+    required this.kundlis,
+    required this.onSaveKundli,
+    required this.onDeleteKundli,
+    required this.onSetMilkHomeUse,
     required this.onSetMilkMonthOff,
     required this.onSavePayeeRule,
     required this.onEnsureMilkLinkCode,
@@ -314,6 +326,33 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     );
   }
 
+  // A milk vendor's own household milk (separate from his customers).
+  void openOwnMilk() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MilkScreen(
+          milkLeaves: widget.milkLeaves,
+          quantityOverrides: widget.milkQuantityOverrides,
+          litresPerDay: widget.milkLitresPerDay,
+          pricePerLitre: widget.milkPricePerLitre,
+          milkmanPhone: widget.milkmanPhone,
+          billName: widget.userName,
+          offMonths: widget.milkOffMonths,
+          onSetMonthOff: widget.onSetMilkMonthOff,
+          onSetDayQuantity: widget.onSetDayQuantity,
+          onResetDay: widget.onResetDay,
+          onUpdateSettings: widget.onUpdateMilkSettings,
+          onRecordPayment: widget.onAddEntry,
+          onAddReminder: widget.onAddReminder,
+          screenTitle: 'My Home Milk',
+          homeUseEnabled: widget.milkHomeUse,
+          onSetHomeUse: widget.onSetMilkHomeUse,
+        ),
+      ),
+    );
+  }
+
   void openVendorMilk({bool addCustomer = false}) {
     Navigator.push(
       context,
@@ -327,6 +366,21 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
           onAddEntry: widget.onAddEntry,
           onResolveLinkCode: widget.onResolveLinkCode,
           autoAdd: addCustomer,
+          onOpenHomeMilk: openOwnMilk,
+        ),
+      ),
+    );
+  }
+
+  void openKundli() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => KundliListScreen(
+          profiles: widget.kundlis,
+          lang: widget.lang,
+          onSave: widget.onSaveKundli,
+          onDelete: widget.onDeleteKundli,
         ),
       ),
     );
@@ -760,6 +814,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
         onOpenService: openServiceTracker,
         milkOffMonths: widget.milkOffMonths,
         milkMode: widget.milkMode,
+        milkHomeUse: widget.milkHomeUse,
         milkLitresPerDay: widget.milkLitresPerDay,
         milkPricePerLitre: widget.milkPricePerLitre,
         onEditEntry: openEditEntry,
@@ -1014,6 +1069,17 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
               ),
               ListTile(
                 contentPadding: const EdgeInsets.only(left: 30, right: 16),
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('My Home Milk'),
+                subtitle: const Text('Milk used in your own house', style: TextStyle(fontSize: 11)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _markDrawerTap();
+                  openOwnMilk();
+                },
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 30, right: 16),
                 leading: const Icon(Icons.qr_code_scanner),
                 title: const Text('Add Customer (scan QR)'),
                 onTap: () {
@@ -1056,6 +1122,17 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
                 leading: const Icon(Icons.event_note_outlined, color: goldColor),
                 title: const Text('Planner & Panchang', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
+                  ListTile(
+              contentPadding: const EdgeInsets.only(left: 30, right: 16),
+              leading: const Icon(Icons.auto_awesome),
+              title: const Text('Kundli'),
+              subtitle: const Text('Birth chart in Hindi and English', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(context);
+                _markDrawerTap();
+                openKundli();
+              },
+            ),
                   ListTile(
               contentPadding: const EdgeInsets.only(left: 30, right: 16),
               leading: const Icon(Icons.event_note_outlined),

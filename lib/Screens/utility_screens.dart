@@ -24,6 +24,9 @@ class MilkScreen extends StatefulWidget {
   final void Function({double? litresPerDay, double? pricePerLitre, String? milkmanPhone}) onUpdateSettings;
   final void Function(Entry) onRecordPayment;
   final void Function(Reminder) onAddReminder;
+  final String screenTitle;
+  final bool? homeUseEnabled; // only for a milk vendor's own home milk
+  final void Function(bool)? onSetHomeUse;
 
   const MilkScreen({
     super.key,
@@ -40,6 +43,9 @@ class MilkScreen extends StatefulWidget {
     required this.onUpdateSettings,
     required this.onRecordPayment,
     required this.onAddReminder,
+    this.screenTitle = 'Milk Tracker',
+    this.homeUseEnabled,
+    this.onSetHomeUse,
   });
 
   @override
@@ -54,6 +60,7 @@ class _MilkScreenState extends State<MilkScreen> {
   late Map<String, String> localLeaves;
   late Map<String, double> localOverrides;
   late Set<String> localOffMonths;
+  bool homeUseOn = false;
   bool exporting = false;
 
   @override
@@ -65,6 +72,7 @@ class _MilkScreenState extends State<MilkScreen> {
     localLeaves = Map<String, String>.from(widget.milkLeaves);
     localOverrides = Map<String, double>.from(widget.quantityOverrides);
     localOffMonths = Set<String>.from(widget.offMonths);
+    homeUseOn = widget.homeUseEnabled ?? false;
   }
 
   bool dayHasOverride(String iso) => localOverrides.containsKey(iso) || localLeaves.containsKey(iso);
@@ -545,10 +553,25 @@ class _MilkScreenState extends State<MilkScreen> {
     final isOff = localOffMonths.contains(DateFormat('yyyy-MM').format(cursor));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Milk Tracker')),
+      appBar: AppBar(title: Text(widget.screenTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.homeUseEnabled != null)
+            Card(
+              child: SwitchListTile(
+                value: homeUseOn,
+                onChanged: (v) {
+                  setState(() => homeUseOn = v);
+                  widget.onSetHomeUse?.call(v);
+                },
+                title: const Text('Count my home milk as a Home expense', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: const Text(
+                  'This is the milk used in your own house, kept apart from your customers. Set the litres per day and the rate (use your cost price) with the settings below.',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),

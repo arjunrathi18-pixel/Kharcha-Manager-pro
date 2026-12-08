@@ -457,6 +457,7 @@ class AboutScreen extends StatelessWidget {
     [Icons.local_drink_outlined, 'Milk accounts', 'Customer and vendor modes, leave and quantity changes day by day, month on/off, and bills you can share as a picture.'],
     [Icons.two_wheeler, 'Vehicle care', 'Petrol and kilometre costing plus service reminders by distance or months, whichever comes first.'],
     [Icons.event_note_outlined, 'Planner & Panchang', 'Tithi calendar, festivals and holidays, Rahu Kaal and muhurat for your city, Hindu birthdays and shraddh by tithi, and expense plans with reminders.'],
+    [Icons.auto_awesome, 'Kundli', 'Birth chart in Hindi and English with divisional charts, planets, dasha periods, yogas, doshas and Sade Sati, calculated from a precise planetary table.'],
     [Icons.flag_outlined, 'Goals & routines', 'Savings goals, recurring expenses and reminders that keep you on track.'],
     [Icons.lock_outline, 'Private & synced', 'PIN lock and secure cloud sync. Your messages are read only on your phone.'],
   ];

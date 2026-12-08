@@ -15,6 +15,7 @@ class VendorMilkScreen extends StatefulWidget {
   final void Function(Entry) onAddEntry;
   final Future<Map<String, String>?> Function(String) onResolveLinkCode;
   final bool autoAdd; // open the Add Customer window right away (menu: Add Customer by QR)
+  final VoidCallback? onOpenHomeMilk;
 
   const VendorMilkScreen({
     super.key,
@@ -26,6 +27,7 @@ class VendorMilkScreen extends StatefulWidget {
     required this.onAddEntry,
     required this.onResolveLinkCode,
     this.autoAdd = false,
+    this.onOpenHomeMilk,
   });
 
   @override
@@ -194,7 +196,17 @@ class _VendorMilkScreenState extends State<VendorMilkScreen> {
     final todayDay = now.day;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Milk Customers')),
+      appBar: AppBar(
+        title: const Text('Milk Customers'),
+        actions: [
+          if (widget.onOpenHomeMilk != null)
+            IconButton(
+              tooltip: 'My home milk',
+              icon: const Icon(Icons.home_outlined),
+              onPressed: widget.onOpenHomeMilk,
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

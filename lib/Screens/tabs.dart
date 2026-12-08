@@ -131,6 +131,7 @@ class DashboardTab extends StatelessWidget {
   final VoidCallback onOpenService;
   final Set<String> milkOffMonths;
   final String milkMode;
+  final bool milkHomeUse;
   final void Function(Entry) onEditEntry;
   final String lang;
 
@@ -149,6 +150,7 @@ class DashboardTab extends StatelessWidget {
     required this.onOpenService,
     required this.milkOffMonths,
     required this.milkMode,
+    required this.milkHomeUse,
     required this.milkLitresPerDay,
     required this.milkPricePerLitre,
     required this.onEditEntry,
@@ -165,8 +167,8 @@ class DashboardTab extends StatelessWidget {
       return entries.where(f).fold(0.0, (s, e) => s + e.amount);
     }
 
-    // a milk vendor sells milk, so the customer-side daily milk expense must not be counted
-    final isVendor = milkMode == 'vendor';
+    // a milk vendor sells milk: his own home milk counts only if he switched that on
+    final isVendor = milkMode == 'vendor' && !milkHomeUse;
     final milkRecordedThisMonth = isVendor || entries.any((e) => e.category == 'milk' && monthKeyOf(e.date) == thisMonth);
     final todayDay = now.day;
     double litresSoFarThisMonth = 0;
