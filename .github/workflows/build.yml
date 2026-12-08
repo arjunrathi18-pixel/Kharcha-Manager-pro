@@ -37,23 +37,28 @@ jobs:
 
           REQUIRED="\
             lib/auto_track_logic.dart lib/biometric.dart lib/grocery_data.dart lib/helpers.dart \
-            lib/ics_export.dart lib/main.dart lib/models.dart lib/muhurat.dart \
-            lib/notification_service.dart lib/notify_plan.dart lib/panchang.dart \
+            lib/ics_export.dart lib/kundli_astro.dart lib/kundli_chart_painter.dart \
+            lib/kundli_engine.dart lib/kundli_eph_store.dart lib/kundli_ephemeris.dart \
+            lib/kundli_profile.dart lib/kundli_texts_core.dart lib/kundli_texts_read.dart \
+            lib/kundli_texts_yoga.dart lib/kundli_yogas.dart lib/main.dart lib/models.dart \
+            lib/muhurat.dart lib/notification_service.dart lib/notify_plan.dart lib/panchang.dart \
             lib/panchang_data.dart lib/panchang_history_data.dart lib/price_history.dart \
             lib/receipt_parser.dart lib/screens/auth_screen.dart \
             lib/screens/auto_history_screen.dart lib/screens/auto_review_sheet.dart \
             lib/screens/auto_track_screen.dart lib/screens/bill_image_screen.dart \
             lib/screens/entry_sheet.dart lib/screens/grocery_screens.dart \
-            lib/screens/history_screen.dart lib/screens/home_shell.dart lib/screens/lock_screen.dart \
-            lib/screens/milk_link_screen.dart lib/screens/monthly_report_screen.dart \
-            lib/screens/planner_screen.dart lib/screens/profile_screen.dart \
-            lib/screens/qr_scan_screen.dart lib/screens/receipt_scan_screen.dart \
-            lib/screens/recurring_screen.dart lib/screens/savings_goals_screen.dart \
-            lib/screens/service_tracker_screen.dart lib/screens/settings_and_more.dart \
-            lib/screens/share_card_screen.dart lib/screens/tabs.dart \
-            lib/screens/tithi_events_screen.dart lib/screens/universal_search_view.dart \
-            lib/screens/utility_screens.dart lib/screens/vendor_milk_screen.dart \
-            lib/service_logic.dart lib/sms_service.dart lib/translations.dart"
+            lib/screens/history_screen.dart lib/screens/home_shell.dart \
+            lib/screens/kundli_list_screen.dart lib/screens/kundli_screen.dart \
+            lib/screens/lock_screen.dart lib/screens/milk_link_screen.dart \
+            lib/screens/monthly_report_screen.dart lib/screens/planner_screen.dart \
+            lib/screens/profile_screen.dart lib/screens/qr_scan_screen.dart \
+            lib/screens/receipt_scan_screen.dart lib/screens/recurring_screen.dart \
+            lib/screens/savings_goals_screen.dart lib/screens/service_tracker_screen.dart \
+            lib/screens/settings_and_more.dart lib/screens/share_card_screen.dart \
+            lib/screens/tabs.dart lib/screens/tithi_events_screen.dart \
+            lib/screens/universal_search_view.dart lib/screens/utility_screens.dart \
+            lib/screens/vendor_milk_screen.dart lib/service_logic.dart lib/sms_service.dart \
+            lib/translations.dart"
 
           # A required file that is somewhere else (or with different letter case) gets moved into place.
           for f in $REQUIRED; do
@@ -103,13 +108,27 @@ jobs:
           check lib/auto_track_logic.dart 4060
           check lib/auto_track_logic.dart 5697
           check lib/biometric.dart 1173 BiometricGate
+          check lib/auto_track_logic.dart 5697
+          check lib/biometric.dart 1173 BiometricGate
+          check lib/auto_track_logic.dart 5697
+          check lib/biometric.dart 1173 BiometricGate
           check lib/grocery_data.dart 4895 GroceryItem GroceryCategory
-          check lib/helpers.dart 3744
+          check lib/helpers.dart 3808
           check lib/ics_export.dart 2476 IcsEvent
-          check lib/main.dart 39852 StartupErrorApp KharchaApp
+          check lib/kundli_astro.dart 3055
+          check lib/kundli_chart_painter.dart 4743 KundliChartPainter
+          check lib/kundli_engine.dart 13498 BirthData PlanetPos Kundli ChartView DashaPeriod PanchangInfo SaturnPhase
+          check lib/kundli_eph_store.dart 432 EphemerisStore
+          check lib/kundli_ephemeris.dart 2200 Ephemeris
+          check lib/kundli_profile.dart 1808 KundliProfile
+          check lib/kundli_texts_core.dart 14966 Tx
+          check lib/kundli_texts_read.dart 37482
+          check lib/kundli_texts_yoga.dart 28747 YogaText
+          check lib/kundli_yogas.dart 10326 YogaResult
+          check lib/main.dart 42146 StartupErrorApp KharchaApp
           check lib/models.dart 21611 Category ServicePart Entry Reminder RecurringExpense MilkCustomer GoalContribution SavingsGoal PlanItem PlannerPrefs TithiEvent ServiceSettings
           check lib/muhurat.dart 6874 City SunTimes TimeRange DayMuhurat
-          check lib/notification_service.dart 5139 ScheduledNote NotificationService
+          check lib/notification_service.dart 5680 ScheduledNote NotificationService
           check lib/notify_plan.dart 4052
           check lib/panchang.dart 29282 PanchangDay PanchangOccurrence HinduDate FestivalInfo Panchang
           check lib/panchang_data.dart 65472
@@ -119,29 +138,31 @@ jobs:
           check lib/screens/auth_screen.dart 20718 SavedAccount AccountVault AuthScreen
           check lib/screens/auto_history_screen.dart 8915 AutoHistoryScreen
           check lib/screens/auto_review_sheet.dart 7616 AutoReviewSheet
-          check lib/screens/auto_track_screen.dart 13420 AutoTrackScreen
-          check lib/screens/bill_image_screen.dart 12714 MilkBillData BillImageScreen
+          check lib/screens/auto_track_screen.dart 13686 AutoTrackScreen
+          check lib/screens/bill_image_screen.dart 12794 MilkBillData BillImageScreen
           check lib/screens/entry_sheet.dart 17274 EntrySheet
           check lib/screens/grocery_screens.dart 16147 GroceryScreen GroceryItemSheet QuickAmountSheet
           check lib/screens/history_screen.dart 16176 PriceChangeChip LastPurchaseCard PriceTrendChart PriceAnalyticsCard MonthTotalsCard HistoryEntryTile HistoryScreen
-          check lib/screens/home_shell.dart 38036 HomeShell
+          check lib/screens/home_shell.dart 42012 HomeShell
+          check lib/screens/kundli_list_screen.dart 11463 KundliListScreen KundliFormScreen
+          check lib/screens/kundli_screen.dart 21008 KundliScreen
           check lib/screens/lock_screen.dart 3381 LockScreen
           check lib/screens/milk_link_screen.dart 14472 MyMilkLinkScreen LinkedVendorDetailScreen
           check lib/screens/monthly_report_screen.dart 7440 MonthlyReportScreen
           check lib/screens/planner_screen.dart 55412 PlannerScreen
-          check lib/screens/profile_screen.dart 3024 ProfileAvatar ProfileScreen
+          check lib/screens/profile_screen.dart 3018 ProfileAvatar ProfileScreen
           check lib/screens/qr_scan_screen.dart 2720 QrScanScreen
           check lib/screens/receipt_scan_screen.dart 11922 ReceiptScanScreen
           check lib/screens/recurring_screen.dart 12233 RecurringExpensesScreen RecurringExpenseSheet
           check lib/screens/savings_goals_screen.dart 20444 SavingsGoalsScreen GoalDetailScreen
           check lib/screens/service_tracker_screen.dart 20828 ServiceTrackerScreen
-          check lib/screens/settings_and_more.dart 22249 RemindersScreen ExportScreen SettingsScreen AboutScreen FeedbackScreen
+          check lib/screens/settings_and_more.dart 22422 RemindersScreen ExportScreen SettingsScreen AboutScreen FeedbackScreen
           check lib/screens/share_card_screen.dart 11453 ShareCardScreen PanchangDayCard PlanCard
-          check lib/screens/tabs.dart 56146 CategoryEntriesScreen EntryTile DashboardTab CalendarTab AnalyticsTab SearchTab AddTab CategoryPickerSheet AddTabPicker
+          check lib/screens/tabs.dart 56386 CategoryEntriesScreen EntryTile DashboardTab CalendarTab AnalyticsTab SearchTab AddTab CategoryPickerSheet AddTabPicker
           check lib/screens/tithi_events_screen.dart 17933 TithiEventsScreen
           check lib/screens/universal_search_view.dart 10066 UniversalSearchView
-          check lib/screens/utility_screens.dart 64391 MilkScreen ElectricityScreen GasScreen RechargeScreen PresenceCalendarScreen
-          check lib/screens/vendor_milk_screen.dart 31230 VendorMilkScreen VendorCustomerDetailScreen
+          check lib/screens/utility_screens.dart 68665 MilkScreen ElectricityScreen GasScreen RechargeScreen PresenceCalendarScreen
+          check lib/screens/vendor_milk_screen.dart 35141 VendorMilkScreen VendorCustomerDetailScreen
           check lib/service_logic.dart 5097 ServiceInfo
           check lib/sms_service.dart 7053 AutoTxn AutoEdit VoiceInfo SmsStatus SmsService
           check lib/translations.dart 5105
@@ -163,6 +184,19 @@ jobs:
         with:
           flutter-version: '3.24.0'
           channel: 'stable'
+
+      - name: Check the planetary table (ephemeris.bin) is in the repo and complete
+        run: |
+          if [ ! -f ephemeris.bin ]; then
+            echo "ERROR: ephemeris.bin is missing from the main (root) folder of the repo. Upload it next to pubspec.yaml."
+            exit 1
+          fi
+          SIZE=$(stat -c%s ephemeris.bin)
+          echo "ephemeris.bin is $SIZE bytes (expected 1541710)"
+          if [ "$SIZE" -ne 1541710 ]; then
+            echo "ERROR: ephemeris.bin is cut off or the wrong file. Upload it again."
+            exit 1
+          fi
 
       - name: Save custom pubspec.yaml and lib/ aside
         run: |
