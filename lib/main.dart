@@ -10,6 +10,7 @@ import 'notification_service.dart';
 import 'notify_plan.dart';
 import 'translations.dart';
 import 'sms_service.dart';
+import 'kundli_profile.dart';
 import 'receipt_parser.dart';
 import 'auto_track_logic.dart';
 import 'screens/auth_screen.dart';
@@ -100,9 +101,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
   PlannerPrefs plannerPrefs = PlannerPrefs();
   String profileName = '';
   Set<String> milkOffMonths = {};
+  bool milkHomeUse = false; // milk vendor: also count the milk used in his own home
   String? profilePhoto;
   Map<String, dynamic> payeeRules = {};
   List<TithiEvent> tithiEvents = [];
+  List<KundliProfile> kundlis = [];
   Map<String, ServiceSettings> serviceSettings = {'bike': ServiceSettings(), 'car': ServiceSettings()};
   double? electricityLastReading;
   double electricityRatePerUnit = 8.0;
@@ -166,9 +169,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         plannerPrefs = PlannerPrefs();
         profileName = '';
         milkOffMonths = {};
+        milkHomeUse = false;
         profilePhoto = null;
         payeeRules = {};
         tithiEvents = [];
+        kundlis = [];
         serviceSettings = {'bike': ServiceSettings(), 'car': ServiceSettings()};
         dark = true;
         pin = null;
@@ -226,6 +231,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             'milkOffMonths': [],
             'payeeRules': {},
             'tithiEvents': [],
+            'kundlis': [],
             'serviceSettings': {'bike': ServiceSettings().toJson(), 'car': ServiceSettings().toJson()},
             'settings': {'dark': true, 'pin': null, 'budgets': {'home': 0, 'personal': 0, 'vehicle': 0}, 'milkMode': 'customer'},
           });
@@ -296,6 +302,8 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
       final prefsRaw = data['plannerPrefs'];
       final parsedPrefs = prefsRaw is Map ? PlannerPrefs.fromJson(Map<String, dynamic>.from(prefsRaw)) : PlannerPrefs();
       final tithiRaw = (data['tithiEvents'] as List? ?? []);
+      final kundliRaw = (data['kundlis'] as List? ?? []);
+      final parsedKundlis = kundliRaw.whereType<Map>().map((m) => KundliProfile.fromJson(Map<String, dynamic>.from(m))).toList();
       final profileRaw = data['profile'];
       final parsedOffMonths = (data['milkOffMonths'] as List? ?? []).map((e) => e.toString()).toSet();
       final parsedProfileName = profileRaw is Map ? (profileRaw['name'] ?? '').toString() : '';
@@ -327,9 +335,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         plannerPrefs = parsedPrefs;
         profileName = parsedProfileName;
         milkOffMonths = parsedOffMonths;
+        milkHomeUse = settingsRaw['milkHomeUse'] == true;
         profilePhoto = (parsedProfilePhoto == null || parsedProfilePhoto.isEmpty) ? null : parsedProfilePhoto;
         payeeRules = parsedRules;
         tithiEvents = parsedTithi;
+        kundlis = parsedKundlis;
         serviceSettings = parsedService;
         electricityLastReading = (electricityRaw['lastReading'] as num?)?.toDouble();
         electricityRatePerUnit = (electricityRaw['ratePerUnit'] as num?)?.toDouble() ?? 8.0;
@@ -382,7 +392,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
 
   Future<void> _pushSettings() async {
     await _docRef?.update({
-      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode}
+      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode, 'milkHomeUse': milkHomeUse}
     });
   }
 
@@ -414,6 +424,27 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
 
   Future<void> _pushPlannerPrefs() async {
     await _docRef?.update({'plannerPrefs': plannerPrefs.toJson()});
+  }
+
+  Future<void> _pushKundlis() async {
+    await _docRef?.update({'kundlis': kundlis.map((k) => k.toJson()).toList()});
+  }
+
+  void saveKundli(KundliProfile p) {
+    setState(() {
+      final i = kundlis.indexWhere((x) => x.id == p.id);
+      if (i == -1) {
+        kundlis.add(p);
+      } else {
+        kundlis[i] = p;
+      }
+    });
+    _pushKundlis();
+  }
+
+  void deleteKundli(String id) {
+    setState(() => kundlis.removeWhere((x) => x.id == id));
+    _pushKundlis();
   }
 
   Future<void> _pushTithiEvents() async {
@@ -824,6 +855,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
     }
   }
 
+  void setMilkHomeUse(bool v) {
+    setState(() => milkHomeUse = v);
+    _docRef?.update({'settings.milkHomeUse': v});
+  }
+
   // Switch milk off / on for a whole month (no milk and no expense while it is off).
   void setMilkMonthOff(String monthKey, bool off) {
     setState(() {
@@ -1228,6 +1264,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             onUpdateProfile: updateProfile,
             onImportAuto: importAutoTxns,
             milkOffMonths: milkOffMonths,
+            milkHomeUse: milkHomeUse,
+            kundlis: kundlis,
+            onSaveKundli: saveKundli,
+            onDeleteKundli: deleteKundli,
+            onSetMilkHomeUse: setMilkHomeUse,
             onSetMilkMonthOff: setMilkMonthOff,
             onSavePayeeRule: savePayeeRule,
             onEnsureMilkLinkCode: ensureMilkLinkCode,
