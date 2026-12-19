@@ -11,6 +11,9 @@ import 'notify_plan.dart';
 import 'translations.dart';
 import 'sms_service.dart';
 import 'kundli_profile.dart';
+import 'earn_plan.dart';
+import 'loans.dart';
+import 'emi.dart';
 import 'receipt_parser.dart';
 import 'auto_track_logic.dart';
 import 'screens/auth_screen.dart';
@@ -102,6 +105,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
   String profileName = '';
   Set<String> milkOffMonths = {};
   bool milkHomeUse = false; // milk vendor: also count the milk used in his own home
+  double openingBalance = 0; // money held on the day he began using the app
+  List<EarnPlan> earnPlans = [];
+  List<Loan> loans = [];
+  List<Emi> emis = [];
+  Map<String, dynamic> rentInfo = {};
   String? profilePhoto;
   Map<String, dynamic> payeeRules = {};
   List<TithiEvent> tithiEvents = [];
@@ -170,6 +178,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         profileName = '';
         milkOffMonths = {};
         milkHomeUse = false;
+        openingBalance = 0;
+        earnPlans = [];
+        loans = [];
+        emis = [];
+        rentInfo = {};
         profilePhoto = null;
         payeeRules = {};
         tithiEvents = [];
@@ -232,6 +245,10 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             'payeeRules': {},
             'tithiEvents': [],
             'kundlis': [],
+            'earnPlans': [],
+            'loans': [],
+            'emis': [],
+            'rentInfo': {},
             'serviceSettings': {'bike': ServiceSettings().toJson(), 'car': ServiceSettings().toJson()},
             'settings': {'dark': true, 'pin': null, 'budgets': {'home': 0, 'personal': 0, 'vehicle': 0}, 'milkMode': 'customer'},
           });
@@ -303,6 +320,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
       final parsedPrefs = prefsRaw is Map ? PlannerPrefs.fromJson(Map<String, dynamic>.from(prefsRaw)) : PlannerPrefs();
       final tithiRaw = (data['tithiEvents'] as List? ?? []);
       final kundliRaw = (data['kundlis'] as List? ?? []);
+      final parsedPlans = (data['earnPlans'] as List? ?? []).whereType<Map>().map((m) => EarnPlan.fromJson(Map<String, dynamic>.from(m))).toList();
+      final rentRaw = data['rentInfo'];
+      final parsedRent = rentRaw is Map ? Map<String, dynamic>.from(rentRaw) : <String, dynamic>{};
+      final parsedEmis = (data['emis'] as List? ?? []).whereType<Map>().map((m) => Emi.fromJson(Map<String, dynamic>.from(m))).toList();
+      final parsedLoans = (data['loans'] as List? ?? []).whereType<Map>().map((m) => Loan.fromJson(Map<String, dynamic>.from(m))).toList();
       final parsedKundlis = kundliRaw.whereType<Map>().map((m) => KundliProfile.fromJson(Map<String, dynamic>.from(m))).toList();
       final profileRaw = data['profile'];
       final parsedOffMonths = (data['milkOffMonths'] as List? ?? []).map((e) => e.toString()).toSet();
@@ -336,6 +358,11 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         profileName = parsedProfileName;
         milkOffMonths = parsedOffMonths;
         milkHomeUse = settingsRaw['milkHomeUse'] == true;
+        openingBalance = (settingsRaw['openingBalance'] as num?)?.toDouble() ?? 0;
+        earnPlans = parsedPlans;
+        loans = parsedLoans;
+        emis = parsedEmis;
+        rentInfo = parsedRent;
         profilePhoto = (parsedProfilePhoto == null || parsedProfilePhoto.isEmpty) ? null : parsedProfilePhoto;
         payeeRules = parsedRules;
         tithiEvents = parsedTithi;
@@ -392,7 +419,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
 
   Future<void> _pushSettings() async {
     await _docRef?.update({
-      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode, 'milkHomeUse': milkHomeUse}
+      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode, 'milkHomeUse': milkHomeUse, 'openingBalance': openingBalance}
     });
   }
 
@@ -855,6 +882,67 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
     }
   }
 
+  void setOpeningBalance(double v) {
+    setState(() => openingBalance = v);
+    _docRef?.update({'settings.openingBalance': v});
+  }
+
+  void saveEarnPlan(EarnPlan p) {
+    setState(() {
+      final i = earnPlans.indexWhere((x) => x.id == p.id);
+      if (i == -1) {
+        earnPlans.add(p);
+      } else {
+        earnPlans[i] = p;
+      }
+    });
+    _docRef?.update({'earnPlans': earnPlans.map((x) => x.toJson()).toList()});
+  }
+
+  void deleteEarnPlan(String id) {
+    setState(() => earnPlans.removeWhere((x) => x.id == id));
+    _docRef?.update({'earnPlans': earnPlans.map((x) => x.toJson()).toList()});
+  }
+
+  void saveRentInfo(Map<String, dynamic> info) {
+    setState(() => rentInfo = info);
+    _docRef?.update({'rentInfo': info});
+  }
+
+  void saveEmi(Emi e) {
+    setState(() {
+      final i = emis.indexWhere((x) => x.id == e.id);
+      if (i == -1) {
+        emis.add(e);
+      } else {
+        emis[i] = e;
+      }
+    });
+    _docRef?.update({'emis': emis.map((x) => x.toJson()).toList()});
+  }
+
+  void deleteEmi(String id) {
+    setState(() => emis.removeWhere((x) => x.id == id));
+    _docRef?.update({'emis': emis.map((x) => x.toJson()).toList()});
+  }
+
+  void saveLoan(Loan l) {
+    setState(() {
+      final i = loans.indexWhere((x) => x.id == l.id);
+      if (i == -1) {
+        loans.add(l);
+      } else {
+        loans[i] = l;
+      }
+    });
+    _docRef?.update({'loans': loans.map((x) => x.toJson()).toList()});
+  }
+
+  void deleteLoan(String id) {
+    setState(() => loans.removeWhere((x) => x.id == id));
+    _docRef?.update({'loans': loans.map((x) => x.toJson()).toList()});
+  }
+
   void setMilkHomeUse(bool v) {
     setState(() => milkHomeUse = v);
     _docRef?.update({'settings.milkHomeUse': v});
@@ -1266,6 +1354,19 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             milkOffMonths: milkOffMonths,
             milkHomeUse: milkHomeUse,
             kundlis: kundlis,
+            openingBalance: openingBalance,
+            onSetOpening: setOpeningBalance,
+            earnPlans: earnPlans,
+            onSaveEarnPlan: saveEarnPlan,
+            onDeleteEarnPlan: deleteEarnPlan,
+            loans: loans,
+            emis: emis,
+            rentInfo: rentInfo,
+            onSaveRentInfo: saveRentInfo,
+            onSaveEmi: saveEmi,
+            onDeleteEmi: deleteEmi,
+            onSaveLoan: saveLoan,
+            onDeleteLoan: deleteLoan,
             onSaveKundli: saveKundli,
             onDeleteKundli: deleteKundli,
             onSetMilkHomeUse: setMilkHomeUse,
