@@ -1,3 +1,4 @@
+import '../cat_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models.dart';
@@ -559,7 +560,7 @@ class _ServiceTrackerScreenState extends State<ServiceTrackerScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  avatar: Icon(v == 'car' ? Icons.directions_car : Icons.two_wheeler, size: 18),
+                  avatar: EmojiBadge(vehicleEmoji(v), size: 16),
                   label: Text(v == 'car' ? 'Car' : 'Bike'),
                   selected: vt == v,
                   onSelected: (_) => setState(() => vt = v),

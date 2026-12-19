@@ -1,3 +1,4 @@
+import '../cat_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models.dart';
@@ -320,7 +321,7 @@ class _EntrySheetState extends State<EntrySheet> {
             children: [
               Row(
                 children: [
-                  Icon(widget.category.icon, color: goldColor, size: 26),
+                  CatIcon(cat: widget.category, size: 26),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

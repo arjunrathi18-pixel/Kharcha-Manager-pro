@@ -22,6 +22,15 @@ import 'auto_track_screen.dart';
 import 'auto_review_sheet.dart';
 import 'auto_history_screen.dart';
 import 'kundli_list_screen.dart';
+import 'delete_account_screen.dart';
+import 'earn_plan_screen.dart';
+import 'recharge_screen.dart';
+import 'lend_borrow_screen.dart';
+import '../earn_plan.dart';
+import '../loans.dart';
+import '../emi.dart';
+import 'emi_screen.dart';
+import 'rent_slip_screen.dart';
 import '../kundli_profile.dart';
 import 'profile_screen.dart';
 import '../auto_track_logic.dart';
@@ -97,6 +106,19 @@ class HomeShell extends StatefulWidget {
   final Set<String> milkOffMonths;
   final bool milkHomeUse;
   final List<KundliProfile> kundlis;
+  final double openingBalance;
+  final void Function(double) onSetOpening;
+  final List<EarnPlan> earnPlans;
+  final void Function(EarnPlan) onSaveEarnPlan;
+  final void Function(String) onDeleteEarnPlan;
+  final List<Loan> loans;
+  final List<Emi> emis;
+  final Map<String, dynamic> rentInfo;
+  final void Function(Map<String, dynamic>) onSaveRentInfo;
+  final void Function(Emi) onSaveEmi;
+  final void Function(String) onDeleteEmi;
+  final void Function(Loan) onSaveLoan;
+  final void Function(String) onDeleteLoan;
   final void Function(KundliProfile) onSaveKundli;
   final void Function(String) onDeleteKundli;
   final void Function(bool) onSetMilkHomeUse;
@@ -185,6 +207,19 @@ class HomeShell extends StatefulWidget {
     required this.milkOffMonths,
     required this.milkHomeUse,
     required this.kundlis,
+    required this.openingBalance,
+    required this.onSetOpening,
+    required this.earnPlans,
+    required this.onSaveEarnPlan,
+    required this.onDeleteEarnPlan,
+    required this.loans,
+    required this.emis,
+    required this.rentInfo,
+    required this.onSaveRentInfo,
+    required this.onSaveEmi,
+    required this.onDeleteEmi,
+    required this.onSaveLoan,
+    required this.onDeleteLoan,
     required this.onSaveKundli,
     required this.onDeleteKundli,
     required this.onSetMilkHomeUse,
@@ -372,6 +407,36 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     );
   }
 
+  void openEarnPlan() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EarnPlanScreen(
+          plans: widget.earnPlans,
+          entries: widget.entries,
+          onSave: widget.onSaveEarnPlan,
+          onDelete: widget.onDeleteEarnPlan,
+          onAddEntry: widget.onAddEntry,
+        ),
+      ),
+    );
+  }
+
+  void openLoans() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LendBorrowScreen(
+          loans: widget.loans,
+          onSave: widget.onSaveLoan,
+          onDelete: widget.onDeleteLoan,
+          onAddReminder: widget.onAddReminder,
+          onDeleteReminder: widget.onDeleteReminder,
+        ),
+      ),
+    );
+  }
+
   void openKundli() {
     Navigator.push(
       context,
@@ -460,6 +525,24 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       return;
     }
 
+    if (section == 'home' && cat.key == 'rent' && existing == null && prefill == null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RentSlipScreen(
+            rentInfo: widget.rentInfo,
+            lastReading: widget.electricityLastReading,
+            ratePerUnit: widget.electricityRatePerUnit,
+            entries: widget.entries,
+            onSaveRentInfo: widget.onSaveRentInfo,
+            onUpdateElectricitySettings: widget.onUpdateElectricitySettings,
+            onAddEntry: widget.onAddEntry,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (section == 'home' && cat.key == 'electricity' && existing == null && prefill == null) {
       Navigator.push(
         context,
@@ -522,16 +605,37 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       return;
     }
 
-    if (section == 'home' && cat.key == 'recharge' && existing == null && prefill == null) {
+    if (cat.key == 'emi' && existing == null && prefill == null && (section == 'home' || section == 'personal' || section == 'vehicle')) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmiScreen(
+            section: section,
+            vehicleType: vehicleType,
+            emis: widget.emis,
+            onSave: widget.onSaveEmi,
+            onDelete: widget.onDeleteEmi,
+            onAddEntry: widget.onAddEntry,
+            onAddReminder: widget.onAddReminder,
+            onDeleteReminder: widget.onDeleteReminder,
+          ),
+        ),
+      );
+      return;
+    }
+    if ((section == 'home' || section == 'personal') && cat.key == 'recharge' && existing == null && prefill == null) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) {
             return RechargeScreen(
+              section: section,
+              entries: widget.entries,
               lastDate: widget.rechargeLastDate,
               onUpdateLastDate: widget.onUpdateRechargeLastDate,
               onRecordPayment: widget.onAddEntry,
-              onOpenHistory: () => openHistory(section: 'home', category: 'recharge', title: 'Recharges'),
+              onAddReminder: widget.onAddReminder,
+              onOpenHistory: () => openHistory(section: section, category: 'recharge', title: 'Recharges'),
             );
           },
         ),
@@ -815,6 +919,12 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
         milkOffMonths: widget.milkOffMonths,
         milkMode: widget.milkMode,
         milkHomeUse: widget.milkHomeUse,
+        openingBalance: widget.openingBalance,
+        onSetOpening: widget.onSetOpening,
+        loans: widget.loans,
+        earnPlans: widget.earnPlans,
+        onOpenEarn: openEarnPlan,
+        onOpenLoans: openLoans,
         milkLitresPerDay: widget.milkLitresPerDay,
         milkPricePerLitre: widget.milkPricePerLitre,
         onEditEntry: openEditEntry,
@@ -936,6 +1046,28 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
                 leading: const Icon(Icons.account_balance_wallet_outlined, color: goldColor),
                 title: const Text('Money & Auto Tracking', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
+                  ListTile(
+              contentPadding: const EdgeInsets.only(left: 30, right: 16),
+              leading: const Icon(Icons.trending_up),
+              title: const Text('Earning Goal'),
+              subtitle: const Text('Monthly and daily roadmap', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(context);
+                _markDrawerTap();
+                openEarnPlan();
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 30, right: 16),
+              leading: const Icon(Icons.handshake_outlined),
+              title: const Text('Udhar'),
+              subtitle: const Text('Money given or taken', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(context);
+                _markDrawerTap();
+                openLoans();
+              },
+            ),
                   ListTile(
               contentPadding: const EdgeInsets.only(left: 30, right: 16),
               leading: const Icon(Icons.swap_vert),
@@ -1247,6 +1379,16 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
                 Navigator.pop(context);
                 _markDrawerTap();
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()));
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 30, right: 16),
+              leading: const Icon(Icons.delete_forever_outlined, color: expenseColor),
+              title: const Text('Delete Account', style: TextStyle(color: expenseColor)),
+              onTap: () {
+                Navigator.pop(context);
+                _markDrawerTap();
+                Navigator.push(context, MaterialPageRoute(builder: (_) => DeleteAccountScreen(email: widget.userEmail)));
               },
             ),
                 ],

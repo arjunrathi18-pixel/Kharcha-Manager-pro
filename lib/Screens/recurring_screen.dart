@@ -1,3 +1,4 @@
+import '../cat_icon.dart';
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../helpers.dart';
@@ -105,7 +106,7 @@ class _RecurringExpensesScreenState extends State<RecurringExpensesScreen> {
                       return Card(
                         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         child: ListTile(
-                          leading: Icon(cat?.icon ?? Icons.repeat, color: r.active ? goldColor : Colors.grey),
+                          leading: cat == null ? Icon(Icons.repeat, color: r.active ? goldColor : Colors.grey) : Opacity(opacity: r.active ? 1 : 0.4, child: CatIcon(cat: cat, size: 24)),
                           title: Text(r.label(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                           subtitle: Text(
                             'Every month on day ${r.dayOfMonth} · ${fmtRs(r.amount)}',

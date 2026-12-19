@@ -1,3 +1,6 @@
+import '../cat_icon.dart';
+import '../earn_plan.dart';
+import '../loans.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -89,7 +92,7 @@ class EntryTile extends StatelessWidget {
       child: InkWell(
         onTap: onEdit,
         child: ListTile(
-          leading: Icon(cat?.icon ?? Icons.more_horiz, color: color),
+          leading: cat == null ? Icon(Icons.more_horiz, color: color) : CatIcon(cat: cat, size: 24),
           title: Text(entry.label(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
           subtitle: extra.isEmpty
               ? Text(sub, style: const TextStyle(fontSize: 11.5))
@@ -132,6 +135,12 @@ class DashboardTab extends StatelessWidget {
   final Set<String> milkOffMonths;
   final String milkMode;
   final bool milkHomeUse;
+  final double openingBalance;
+  final void Function(double) onSetOpening;
+  final List<Loan> loans;
+  final List<EarnPlan> earnPlans;
+  final VoidCallback onOpenEarn;
+  final VoidCallback onOpenLoans;
   final void Function(Entry) onEditEntry;
   final String lang;
 
@@ -151,6 +160,12 @@ class DashboardTab extends StatelessWidget {
     required this.milkOffMonths,
     required this.milkMode,
     required this.milkHomeUse,
+    required this.openingBalance,
+    required this.onSetOpening,
+    required this.loans,
+    required this.earnPlans,
+    required this.onOpenEarn,
+    required this.onOpenLoans,
     required this.milkLitresPerDay,
     required this.milkPricePerLitre,
     required this.onEditEntry,
@@ -186,7 +201,100 @@ class DashboardTab extends StatelessWidget {
     final totalIncome = sum((e) => e.section == 'income');
     final totalExpense = sum((e) => isExpenseSection(e.section)) + milkAccruedMonth;
     final totalSavings = sum((e) => e.section == 'savings');
-    final remaining = totalIncome - totalExpense - totalSavings;
+    // money left = what you started with + all income - all expenses - money put in savings,
+    // plus money you borrowed and still hold, minus money you lent and have not got back
+    final lent = lentOutstanding(loans);
+    final borrowed = borrowedOutstanding(loans);
+    final remaining = openingBalance + totalIncome - totalExpense - totalSavings + borrowed - lent;
+    final monthNet = monthIncome - monthExpense;
+    final todayIncome = sum((e) => e.section == 'income' && e.date == today);
+    // the running earning goal (if any) and today's share of it
+    EarnPlan? activePlan;
+    for (final pl in earnPlans) {
+      final st = pl.start;
+      if (!DateTime.now().isBefore(st) && !DateTime.now().isAfter(pl.end.add(const Duration(days: 1)))) activePlan = pl;
+    }
+    activePlan ??= earnPlans.isNotEmpty ? earnPlans.first : null;
+    double? todayEarnTarget;
+    if (activePlan != null) {
+      final byDate = <String, double>{};
+      for (final e in entries) {
+        if (e.section == 'income') byDate[e.date] = (byDate[e.date] ?? 0) + e.amount;
+      }
+      todayEarnTarget = buildPlan(activePlan, byDate, DateTime.now()).todayTarget;
+    }
+
+    void showList(String title, List<Entry> list) {
+      list.sort((a, b) => b.date.compareTo(a.date));
+      Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryEntriesScreen(title: title, entries: list, onEdit: onEditEntry)));
+    }
+
+    void balanceSheet() {
+      final ctrl = TextEditingController(text: openingBalance == 0 ? '' : openingBalance.toString());
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) {
+          Widget line(String label, double v, {bool bold = false, Color? color}) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.bold : FontWeight.normal))),
+                  Text(fmtRs(v), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color)),
+                ],
+              ),
+            );
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(sheetContext).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('How the balance is worked out', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 10),
+                  line('Money you started with (opening balance)', openingBalance),
+                  line('+ All income ever added', totalIncome, color: incomeColor),
+                  line('- All expenses ever added', totalExpense, color: expenseColor),
+                  line('- Money put in savings', totalSavings, color: savingsColor),
+                  if (borrowed > 0) line('+ Borrowed and not yet returned', borrowed),
+                  if (lent > 0) line('- Lent and not yet received back', lent),
+                  const Divider(),
+                  line('Balance now', remaining, bold: true),
+                  const SizedBox(height: 6),
+                  Text('This month: income ${fmtRs(monthIncome)} - expenses ${fmtRs(monthExpense)} = ${fmtRs(monthNet)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'If this shows a minus even though this month is fine, it is usually because income from before you began using the app is missing. Put the money you had on the day you started as the opening balance.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: ctrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    decoration: const InputDecoration(labelText: 'Opening balance', prefixText: '₹ '),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        onSetOpening(double.tryParse(ctrl.text.trim()) ?? 0);
+                        Navigator.pop(sheetContext);
+                      },
+                      child: const Text('Save opening balance'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     final bySection = {
       'home': sum((e) => e.section == 'home' && monthKeyOf(e.date) == thisMonth) + milkAccruedMonth,
@@ -227,7 +335,10 @@ class DashboardTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Container(
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: balanceSheet,
+          child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [heroDark2, bgDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
@@ -266,8 +377,14 @@ class DashboardTab extends StatelessWidget {
                   Text(fmtRs(monthIncome), style: const TextStyle(color: incomeColor, fontWeight: FontWeight.bold)),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                'This month ${monthNet >= 0 ? '+' : '-'}${fmtRs(monthNet.abs())}  -  tap for details',
+                style: TextStyle(color: monthNet >= 0 ? incomeColor : expenseColor, fontSize: 12),
+              ),
             ],
           ),
+        ),
         ),
         const SizedBox(height: 16),
         GridView.count(
@@ -278,10 +395,20 @@ class DashboardTab extends StatelessWidget {
           crossAxisSpacing: 10,
           childAspectRatio: 1.6,
           children: [
-            statCard(tr('Today', lang), todayExpense, expenseColor),
-            statCard(tr('This Month (1 - Aaj)', lang), monthExpense, expenseColor),
-            statCard(tr('Income (Month)', lang), monthIncome, incomeColor),
-            statCard(tr('Total Savings', lang), totalSavings, savingsColor),
+            statCard(tr('Today', lang), todayExpense, expenseColor,
+                onTap: () => showList('Today - expenses', entries.where((e) => isExpenseSection(e.section) && e.date == today).toList())),
+            statCard(tr('This Month (1 - Aaj)', lang), monthExpense, expenseColor,
+                onTap: () => showList('This month - expenses', entries.where((e) => isExpenseSection(e.section) && monthKeyOf(e.date) == thisMonth).toList())),
+            statCard(tr('Income (Month)', lang), monthIncome, incomeColor,
+                onTap: () => showList('This month - income', entries.where((e) => e.section == 'income' && monthKeyOf(e.date) == thisMonth).toList())),
+            statCard(tr('Total Savings', lang), totalSavings, savingsColor,
+                onTap: () => showList('Savings', entries.where((e) => e.section == 'savings').toList())),
+            statCard("Today's Earning", todayIncome, incomeColor,
+                sub: todayEarnTarget == null ? 'Tap to set an earning goal' : 'of ${fmtRs(todayEarnTarget)} target',
+                onTap: onOpenEarn),
+            statCard('Udhar', lent - borrowed, lent >= borrowed ? incomeColor : expenseColor,
+                sub: 'Get ${fmtRs(lent)}  |  Give ${fmtRs(borrowed)}',
+                onTap: onOpenLoans),
           ],
         ),
         const SizedBox(height: 16),
@@ -300,10 +427,7 @@ class DashboardTab extends StatelessWidget {
             child: InkWell(
               onTap: () => openSection(k),
               child: ListTile(
-                leading: Icon(
-                  k == 'home' ? Icons.home : (k == 'personal' ? Icons.person : Icons.directions_car),
-                  color: goldColor,
-                ),
+                leading: EmojiBadge(sectionEmoji[k] ?? '📁', size: 26),
                 title: Text(secLabelFor(k, lang)),
                 subtitle: (budgets[k] ?? 0) > 0
                     ? LinearProgressIndicator(
@@ -386,7 +510,7 @@ class DashboardTab extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Row(
                         children: [
-                          Icon(i.vehicleType == 'car' ? Icons.directions_car : Icons.two_wheeler, size: 18, color: c),
+                          EmojiBadge(vehicleEmoji(i.vehicleType), size: 16),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text('${i.vehicleLabel}: ${lineFor(i)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c)),
@@ -530,17 +654,22 @@ class DashboardTab extends StatelessWidget {
     );
   }
 
-  Widget statCard(String label, double value, Color color) {
+  Widget statCard(String label, double value, Color color, {VoidCallback? onTap, String? sub}) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-            const SizedBox(height: 6),
-            Text(fmtRs(value), style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: color)),
-          ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+              const SizedBox(height: 6),
+              Text(fmtRs(value), style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: color)),
+              if (sub != null) Text(sub, style: const TextStyle(fontSize: 10.5, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ),
         ),
       ),
     );
@@ -739,14 +868,27 @@ class AnalyticsTab extends StatelessWidget {
         if (fuelLogBike.isNotEmpty || fuelLogCar.isNotEmpty) ...[
           const Text('Fuel Fill-up Log (₹/km & km/l)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 8),
-          if (fuelLogBike.isNotEmpty) fuelTable('Bike', fuelLogBike),
-          if (fuelLogCar.isNotEmpty) fuelTable('Car', fuelLogCar),
+          if (fuelLogBike.isNotEmpty) ..._fuelSection(context, 'Bike', fuelLogBike),
+          if (fuelLogCar.isNotEmpty) ..._fuelSection(context, 'Car', fuelLogCar),
           const SizedBox(height: 20),
         ],
         if (monthlyVehicle.isNotEmpty) ...[
           const Text('Month-end Vehicle Costing (All Expenses)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 8),
-          ...monthlyVehicle.map((m) => monthlyVehicleCard(m)),
+          ...monthlyVehicle.reversed.take(2).map((m) => monthlyVehicleCard(m)),
+          if (monthlyVehicle.length > 2)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.history, size: 18),
+                label: Text('All months (${monthlyVehicle.length})'),
+                onPressed: () => _showSheet(
+                  context,
+                  'Vehicle costing - all months',
+                  monthlyVehicle.reversed.map((m) => monthlyVehicleCard(m)).toList(),
+                ),
+              ),
+            ),
           const SizedBox(height: 20),
         ],
         const Text('Category-wise (This Month)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
@@ -1182,6 +1324,51 @@ class AnalyticsTab extends StatelessWidget {
     );
   }
 
+  // newest fill-up first
+  List<Map<String, dynamic>> _newestFirst(List<Map<String, dynamic>> log) {
+    final c = [...log];
+    c.sort((a, b) => ((b['entry'] as Entry).odometer ?? 0).compareTo((a['entry'] as Entry).odometer ?? 0));
+    return c;
+  }
+
+  // the last 5 fill-ups, and a button for the full list
+  List<Widget> _fuelSection(BuildContext context, String label, List<Map<String, dynamic>> log) {
+    final all = _newestFirst(log);
+    return [
+      fuelTable(label, all.take(5).toList()),
+      if (all.length > 5)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.list_alt, size: 18),
+            label: Text('All $label logs (${all.length})'),
+            onPressed: () => _showSheet(context, '$label fuel log - all fill-ups', [fuelTable(label, all)]),
+          ),
+        ),
+    ];
+  }
+
+  void _showSheet(BuildContext context, String title, List<Widget> children) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 10),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget fuelTable(String label, List<Map<String, dynamic>> log) {
     final rows = <TableRow>[
       const TableRow(
@@ -1370,7 +1557,7 @@ class _AddTabState extends State<AddTab> {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: OutlinedButton.icon(
                       onPressed: () => setState(() => vehicleType = v),
-                      icon: Icon(v == 'bike' ? Icons.motorcycle : Icons.directions_car),
+                      icon: EmojiBadge(vehicleEmoji(v), size: 20),
                       label: Text(v[0].toUpperCase() + v.substring(1)),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: selected ? goldColor.withOpacity(0.2) : null,
@@ -1425,7 +1612,7 @@ class _AddTabState extends State<AddTab> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(color: goldColor.withOpacity(0.15), shape: BoxShape.circle),
-                              child: Icon(c.icon, color: goldColor, size: 22),
+                              child: CatIcon(cat: c, size: 22),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -1573,7 +1760,7 @@ class _AddTabPickerState extends State<AddTabPicker> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(c.icon, color: goldColor),
+                    CatIcon(cat: c, size: 24),
                     const SizedBox(height: 6),
                     Text(
                       c.label,

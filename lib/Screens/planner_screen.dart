@@ -106,7 +106,9 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
     return out;
   }
 
-  String get lang => widget.lang;
+  // the Panchang can be read in Hindi or English with one tap, without changing the app language
+  late String _lang = widget.lang;
+  String get lang => _lang;
   String t(String en, String hi) => lang == 'hi' ? hi : en;
 
   @override
@@ -1575,6 +1577,10 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
       appBar: AppBar(
         title: const Text('Planner & Panchang'),
         actions: [
+          TextButton(
+            onPressed: () => setState(() => _lang = _lang == 'hi' ? 'en' : 'hi'),
+            child: Text(_lang == 'hi' ? 'EN' : 'हिं', style: const TextStyle(color: goldColor, fontWeight: FontWeight.bold, fontSize: 15)),
+          ),
           TextButton.icon(
             onPressed: _pickCity,
             icon: const Icon(Icons.location_on_outlined, size: 18, color: goldColor),
