@@ -53,6 +53,7 @@ const homeCats = [
 ];
 
 const personalCats = [
+  Category('recharge', 'Mobile Recharge', Icons.smartphone),
   Category('clothes', 'Clothes', Icons.checkroom),
   Category('shoes', 'Shoes', Icons.hiking),
   Category('mobile', 'Mobile', Icons.phone_android),
