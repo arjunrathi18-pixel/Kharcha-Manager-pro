@@ -11,7 +11,7 @@ const logoAsset = 'file_00000000b9c871fb9437d3793d64cfdb.png';
 
 String todayISO() => DateFormat('yyyy-MM-dd').format(DateTime.now());
 String monthKeyOf(String iso) => iso.length >= 7 ? iso.substring(0, 7) : '';
-String fmtRs(num n) => '₹' + NumberFormat('#,##,##0.##', 'en_IN').format(n);
+String fmtRs(num n) => (n < 0 ? '-' : '') + '₹' + NumberFormat('#,##,##0.##', 'en_IN').format(n.abs());
 String fmtNum(double? n) => n == null ? '—' : NumberFormat('#,##,##0.##', 'en_IN').format(n);
 
 const goldColor = Color(0xFFE3BE6C);
