@@ -320,7 +320,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
       final parsedPrefs = prefsRaw is Map ? PlannerPrefs.fromJson(Map<String, dynamic>.from(prefsRaw)) : PlannerPrefs();
       final tithiRaw = (data['tithiEvents'] as List? ?? []);
       final kundliRaw = (data['kundlis'] as List? ?? []);
-      final parsedPlans = (data['earnPlans'] as List? ?? []).whereType<Map>().map((m) => EarnPlan.fromJson(Map<String, dynamic>.from(m))).toList();
+      final parsedEarnPlans = (data['earnPlans'] as List? ?? []).whereType<Map>().map((m) => EarnPlan.fromJson(Map<String, dynamic>.from(m))).toList();
       final rentRaw = data['rentInfo'];
       final parsedRent = rentRaw is Map ? Map<String, dynamic>.from(rentRaw) : <String, dynamic>{};
       final parsedEmis = (data['emis'] as List? ?? []).whereType<Map>().map((m) => Emi.fromJson(Map<String, dynamic>.from(m))).toList();
@@ -359,7 +359,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         milkOffMonths = parsedOffMonths;
         milkHomeUse = settingsRaw['milkHomeUse'] == true;
         openingBalance = (settingsRaw['openingBalance'] as num?)?.toDouble() ?? 0;
-        earnPlans = parsedPlans;
+        earnPlans = parsedEarnPlans;
         loans = parsedLoans;
         emis = parsedEmis;
         rentInfo = parsedRent;
