@@ -160,7 +160,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
               itemBuilder: (_, i) {
                 final item = items[i];
                 return ListTile(
-                  leading: CatIcon(cat: currentCat, size: 24),
+                  leading: categoryEmoji[currentCat.key] != null ? EmojiBadge(categoryEmoji[currentCat.key]!, size: 24) : Icon(currentCat.icon, color: goldColor),
                   title: Text(item.label),
                   trailing: const Icon(Icons.add_circle_outline),
                   onTap: () => openItemSheet(item, currentCat.label),
