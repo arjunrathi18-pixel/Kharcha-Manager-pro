@@ -1,8 +1,25 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 // Fingerprint / face check used by the app lock and by one-tap login.
 class BiometricGate {
   static final LocalAuthentication _auth = LocalAuthentication();
+  static const FlutterSecureStorage _store = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+  // Whether a one-tap login (saved account) asks for the fingerprint first. On by default; this phone only.
+  static Future<bool> loginGateOn() async {
+    try {
+      return (await _store.read(key: 'login_bio_gate')) != 'off';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> setLoginGate(bool on) async {
+    try {
+      await _store.write(key: 'login_bio_gate', value: on ? 'on' : 'off');
+    } catch (_) {}
+  }
 
   static Future<bool> available() async {
     try {

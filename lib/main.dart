@@ -127,6 +127,9 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
   List<Map<String, String>> customCategories = [];
   String? pin;
   bool locked = false;
+  bool appLockOn = false; // ask for the PIN / fingerprint whenever the app is opened
+  bool bioUnlock = true; // allow the fingerprint on the lock screen
+  bool _startupLockDone = false;
   bool docLoaded = false;
   String? docLoadError;
   bool docLoadTimedOut = false;
@@ -190,6 +193,8 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         serviceSettings = {'bike': ServiceSettings(), 'car': ServiceSettings()};
         dark = true;
         pin = null;
+        locked = false;
+        _startupLockDone = false;
         budgets = {'home': 0, 'personal': 0, 'vehicle': 0};
         customCategories = [];
         globalCustomCategories = [];
@@ -383,11 +388,17 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
         language = settingsRaw['language'] ?? 'en';
         milkMode = settingsRaw['milkMode'] ?? 'customer';
         pin = settingsRaw['pin'];
+        appLockOn = settingsRaw.containsKey('appLock') ? settingsRaw['appLock'] == true : (pin != null);
+        bioUnlock = settingsRaw['bioUnlock'] != false;
         if (settingsRaw['budgets'] != null) {
           final rawBudgets = settingsRaw['budgets'] as Map;
           budgets = rawBudgets.map((k, v) => MapEntry(k as String, (v as num).toDouble()));
         }
         docLoaded = true;
+        if (!_startupLockDone) {
+          _startupLockDone = true;
+          if (appLockOn && pin != null) locked = true;
+        }
         docLoadError = null;
         docLoadTimedOut = false;
       });
@@ -419,7 +430,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
 
   Future<void> _pushSettings() async {
     await _docRef?.update({
-      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode, 'milkHomeUse': milkHomeUse, 'openingBalance': openingBalance}
+      'settings': {'dark': dark, 'pin': pin, 'budgets': budgets, 'language': language, 'milkMode': milkMode, 'milkHomeUse': milkHomeUse, 'openingBalance': openingBalance, 'appLock': appLockOn, 'bioUnlock': bioUnlock}
     });
   }
 
@@ -882,6 +893,18 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
     }
   }
 
+  // App security: ask for the PIN / fingerprint when the app opens, and allow the fingerprint
+  void setSecurity({bool? appLock, bool? bioUnlock}) {
+    setState(() {
+      if (appLock != null) appLockOn = appLock;
+      if (bioUnlock != null) this.bioUnlock = bioUnlock;
+    });
+    final upd = <String, dynamic>{};
+    if (appLock != null) upd['settings.appLock'] = appLock;
+    if (bioUnlock != null) upd['settings.bioUnlock'] = bioUnlock;
+    if (upd.isNotEmpty) _docRef?.update(upd);
+  }
+
   void setOpeningBalance(double v) {
     setState(() => openingBalance = v);
     _docRef?.update({'settings.openingBalance': v});
@@ -1284,7 +1307,7 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
           if (locked && pin != null) {
-            return LockScreen(pin: pin!, onUnlock: () => setState(() => locked = false));
+            return LockScreen(pin: pin!, allowFingerprint: bioUnlock, onUnlock: () => setState(() => locked = false));
           }
           return HomeShell(
             userId: user.uid,
@@ -1355,6 +1378,9 @@ class _KharchaAppState extends State<KharchaApp> with WidgetsBindingObserver {
             milkHomeUse: milkHomeUse,
             kundlis: kundlis,
             openingBalance: openingBalance,
+            appLock: appLockOn,
+            bioUnlock: bioUnlock,
+            onSetSecurity: setSecurity,
             onSetOpening: setOpeningBalance,
             earnPlans: earnPlans,
             onSaveEarnPlan: saveEarnPlan,
