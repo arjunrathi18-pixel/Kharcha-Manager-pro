@@ -5,8 +5,9 @@ import '../biometric.dart';
 class LockScreen extends StatefulWidget {
   final String pin;
   final VoidCallback onUnlock;
+  final bool allowFingerprint;
 
-  const LockScreen({super.key, required this.pin, required this.onUnlock});
+  const LockScreen({super.key, required this.pin, required this.onUnlock, this.allowFingerprint = true});
 
   @override
   State<LockScreen> createState() => _LockScreenState();
@@ -20,7 +21,7 @@ class _LockScreenState extends State<LockScreen> {
   @override
   void initState() {
     super.initState();
-    _tryFingerprint(auto: true);
+    if (widget.allowFingerprint) _tryFingerprint(auto: true);
   }
 
   Future<void> _tryFingerprint({bool auto = false}) async {
@@ -91,7 +92,7 @@ class _LockScreenState extends State<LockScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: goldColor, foregroundColor: Colors.black87),
               child: const Text('Unlock'),
             ),
-            if (bioAvailable)
+            if (bioAvailable && widget.allowFingerprint)
               Padding(
                 padding: const EdgeInsets.only(top: 14),
                 child: TextButton.icon(

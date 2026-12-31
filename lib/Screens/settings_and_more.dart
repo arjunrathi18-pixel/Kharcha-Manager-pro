@@ -1,3 +1,4 @@
+import '../biometric.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -247,9 +248,15 @@ class SettingsScreen extends StatefulWidget {
   final String? pin;
   final String milkMode;
   final void Function({bool? dark, String? pin, bool clearPin, Map<String, double>? budgets, String? language, String? milkMode}) onUpdate;
+  final bool appLock;
+  final bool bioUnlock;
+  final void Function({bool? appLock, bool? bioUnlock}) onSetSecurity;
 
   const SettingsScreen({
     super.key,
+    required this.appLock,
+    required this.bioUnlock,
+    required this.onSetSecurity,
     required this.dark,
     required this.lang,
     required this.budgets,
@@ -266,10 +273,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late Map<String, TextEditingController> budgetCtrls;
   final pinCtrl = TextEditingController();
   String msg = '';
+  late bool _hasPin = widget.pin != null;
+  late bool _appLock = widget.appLock;
+  late bool _bio = widget.bioUnlock;
+  bool _loginGate = true;
 
   @override
   void initState() {
     super.initState();
+    BiometricGate.loginGateOn().then((v) {
+      if (mounted) setState(() => _loginGate = v);
+    });
     budgetCtrls = {};
     for (final k in ['home', 'personal', 'vehicle']) {
       budgetCtrls[k] = TextEditingController(text: (widget.budgets[k] ?? 0).toString());
@@ -398,13 +412,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(tr('Save Budgets', widget.lang)),
           ),
           const Divider(height: 32),
+          const Text('App Security', style: TextStyle(fontWeight: FontWeight.bold)),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _appLock,
+            title: const Text('Ask for PIN / fingerprint when the app opens', style: TextStyle(fontSize: 14)),
+            subtitle: Text(_appLock ? 'The app asks every time you open it.' : 'The app opens directly, without asking.', style: const TextStyle(fontSize: 12)),
+            onChanged: (v) {
+              if (v && !_hasPin) {
+                setState(() => msg = 'Set a 4-digit PIN below first, then turn this on.');
+                return;
+              }
+              setState(() => _appLock = v);
+              widget.onSetSecurity(appLock: v);
+            },
+          ),
+          if (_appLock && _hasPin)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _bio,
+              title: const Text('Unlock with fingerprint', style: TextStyle(fontSize: 14)),
+              subtitle: const Text('The PIN always works as a backup.', style: TextStyle(fontSize: 12)),
+              onChanged: (v) {
+                setState(() => _bio = v);
+                widget.onSetSecurity(bioUnlock: v);
+              },
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _loginGate,
+            title: const Text('Fingerprint before one-tap login', style: TextStyle(fontSize: 14)),
+            subtitle: const Text('Only on this phone. Switch it off to log in with a single tap.', style: TextStyle(fontSize: 12)),
+            onChanged: (v) async {
+              setState(() => _loginGate = v);
+              await BiometricGate.setLoginGate(v);
+            },
+          ),
+          const Divider(height: 32),
           Text(tr('PIN Lock', widget.lang), style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          if (widget.pin != null)
+          if (_hasPin)
             ElevatedButton(
               onPressed: () {
                 widget.onUpdate(clearPin: true);
-                setState(() => msg = tr('PIN disabled.', widget.lang));
+                widget.onSetSecurity(appLock: false);
+                setState(() {
+                  _hasPin = false;
+                  _appLock = false;
+                  msg = tr('PIN disabled.', widget.lang);
+                });
               },
               style: ElevatedButton.styleFrom(backgroundColor: expenseColor),
               child: Text(tr('Disable PIN', widget.lang)),
@@ -427,7 +483,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       return;
                     }
                     widget.onUpdate(pin: pinCtrl.text);
-                    setState(() => msg = tr('PIN enabled.', widget.lang));
+                    widget.onSetSecurity(appLock: true);
+                    setState(() {
+                      _hasPin = true;
+                      _appLock = true;
+                      msg = tr('PIN enabled.', widget.lang);
+                    });
                   },
                   child: Text(tr('Set', widget.lang)),
                 ),

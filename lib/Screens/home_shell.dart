@@ -107,6 +107,9 @@ class HomeShell extends StatefulWidget {
   final bool milkHomeUse;
   final List<KundliProfile> kundlis;
   final double openingBalance;
+  final bool appLock;
+  final bool bioUnlock;
+  final void Function({bool? appLock, bool? bioUnlock}) onSetSecurity;
   final void Function(double) onSetOpening;
   final List<EarnPlan> earnPlans;
   final void Function(EarnPlan) onSaveEarnPlan;
@@ -208,6 +211,9 @@ class HomeShell extends StatefulWidget {
     required this.milkHomeUse,
     required this.kundlis,
     required this.openingBalance,
+    required this.appLock,
+    required this.bioUnlock,
+    required this.onSetSecurity,
     required this.onSetOpening,
     required this.earnPlans,
     required this.onSaveEarnPlan,
@@ -1336,6 +1342,9 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
                   MaterialPageRoute(
                     builder: (_) {
                       return SettingsScreen(
+            appLock: widget.appLock,
+            bioUnlock: widget.bioUnlock,
+            onSetSecurity: widget.onSetSecurity,
                         dark: widget.dark,
                         lang: widget.lang,
                         budgets: widget.budgets,
